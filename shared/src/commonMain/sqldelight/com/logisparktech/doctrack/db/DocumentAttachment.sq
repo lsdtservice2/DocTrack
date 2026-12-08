@@ -1,14 +1,19 @@
 -- fileType: FRONT_IMAGE, BACK_IMAGE, IMAGE, PDF. filePath is relative to the app attachment directory.
+-- Sync: remoteId = server ObjectID (NULL until uploaded); uploadFailed = the server refused the file
+-- (unsupported format or too large), so it stays on this device only.
 CREATE TABLE DocumentAttachments (
     id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     documentId INTEGER NOT NULL REFERENCES Documents(id) ON DELETE CASCADE,
     fileName TEXT NOT NULL,
     filePath TEXT NOT NULL,
     fileType TEXT NOT NULL,
-    createdAt INTEGER NOT NULL
+    createdAt INTEGER NOT NULL,
+    remoteId TEXT,
+    uploadFailed INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX idx_attachments_document ON DocumentAttachments(documentId);
+CREATE UNIQUE INDEX idx_attachments_remote ON DocumentAttachments(remoteId);
 
 selectByDocument:
 SELECT * FROM DocumentAttachments WHERE documentId = ? ORDER BY createdAt ASC;
@@ -23,10 +28,34 @@ insert:
 INSERT INTO DocumentAttachments(documentId, fileName, filePath, fileType, createdAt) VALUES (?, ?, ?, ?, ?);
 
 insertWithId:
-INSERT INTO DocumentAttachments(id, documentId, fileName, filePath, fileType, createdAt) VALUES ?;
+INSERT INTO DocumentAttachments(id, documentId, fileName, filePath, fileType, createdAt, remoteId, uploadFailed) VALUES ?;
 
 delete:
 DELETE FROM DocumentAttachments WHERE id = ?;
 
 deleteAll:
 DELETE FROM DocumentAttachments;
+
+-- Sync ------------------------------------------------------------------------------------------
+
+selectPendingUpload:
+SELECT * FROM DocumentAttachments
+WHERE remoteId IS NULL AND uploadFailed = 0 AND documentId IN (SELECT id FROM Documents WHERE remoteId IS NOT NULL);
+
+countPendingUpload:
+SELECT COUNT(*) FROM DocumentAttachments WHERE remoteId IS NULL AND uploadFailed = 0;
+
+selectByRemoteId:
+SELECT * FROM DocumentAttachments WHERE remoteId = ?;
+
+setRemoteId:
+UPDATE DocumentAttachments SET remoteId = ? WHERE id = ?;
+
+markUploadFailed:
+UPDATE DocumentAttachments SET uploadFailed = 1 WHERE id = ?;
+
+insertFromRemote:
+INSERT INTO DocumentAttachments(documentId, fileName, filePath, fileType, createdAt, remoteId) VALUES (?, ?, ?, ?, ?, ?);
+
+clearRemoteIdsForDocument:
+UPDATE DocumentAttachments SET remoteId = NULL, uploadFailed = 0 WHERE documentId = ?;

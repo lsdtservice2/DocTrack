@@ -101,6 +101,9 @@ object NeStrings : Strings {
     override val errorNameRequired = "कृपया कागजातको नाम लेख्नुहोस्।"
     override val errorCategoryRequired = "कृपया वर्ग छान्नुहोस्।"
     override val errorExpiryBeforeIssue = "म्याद सकिने मिति जारी मितिभन्दा पछि हुनुपर्छ।"
+    override val errorExpiryRequired = "कृपया यस वर्गका लागि म्याद सकिने मिति छान्नुहोस्।"
+    override val expiryDateRequired = "म्याद सकिने मिति अनिवार्य"
+    override val expiryDateRequiredHint = "यस वर्गका कागजातको म्याद सकिँदैन भने बन्द गर्नुहोस्।"
     override fun errorReminderDaysRange(max: Int) = "० देखि ${num(max)} सम्मको सङ्ख्या लेख्नुहोस्।"
     override val errorSaveFailed = "कागजात सुरक्षित गर्न सकिएन।"
     override val errorFileRead = "छानिएको फाइल पढ्न सकिएन।"
@@ -182,6 +185,8 @@ object NeStrings : Strings {
     }
     override val notificationChannelName = "म्याद सम्झनाहरू"
     override val notificationChannelDescription = "कागजातको म्याद सकिनुअघि सम्झना"
+    override val pushChannelName = "कागजात सूचनाहरू"
+    override val pushChannelDescription = "तपाईंको डकट्र्याक खाताबाट कागजातसम्बन्धी सूचनाहरू"
 
     override val settings = "सेटिङ"
     override val general = "सामान्य"
@@ -203,6 +208,16 @@ object NeStrings : Strings {
     override fun expiryWarningDescription(days: Int) = "म्याद सकिनुभन्दा ${num(days)} दिन अघिदेखि म्याद सकिन लागेको देखाउनुहोस्"
     override val defaultReminders = "पूर्वनिर्धारित सम्झनाहरू"
     override val reminderTime = "सम्झनाको समय"
+    override val accountRemindersNote =
+        "साइन इन भएसम्म, म्याद सकिने मिति भएका सबै कागजातका लागि डकट्र्याकले यी सम्झनाहरू तपाईंका सबै उपकरणमा पठाउँछ।"
+    override fun documentRemindersFromAccount(days: String) =
+        "सम्झनाहरू: $days। यी सबै कागजातका लागि एउटै हुन्; सेटिङमा परिवर्तन गर्नुहोस्।"
+    override val remindersPausedForRenewal = "नवीकरण भइरहेको बेला सम्झना पठाइँदैन।"
+    override val sendTestNotification = "परीक्षण सूचना पठाउनुहोस्"
+    override val testNotificationSent = "परीक्षण सूचना पठाइयो।"
+    override val testNotificationNoDevices =
+        "यो उपकरण अझै सूचनाका लागि दर्ता भएको छैन। सूचना अनुमति दिनुहोस्, अनि एक मिनेटपछि फेरि प्रयास गर्नुहोस्।"
+    override val testNotificationFailed = "परीक्षण सूचना पठाउन सकिएन।"
     override fun formatHour(hour: Int): String {
         val period = when (hour) {
             in 4..11 -> "बिहान"
@@ -220,7 +235,7 @@ object NeStrings : Strings {
     override val backupAndRestore = "ब्याकअप र पुनर्स्थापना"
     override val about = "बारेमा"
     override val version = "संस्करण"
-    override val aboutDescription = "तपाईंका सबै कागजात, संलग्नक र सम्झनाहरू यही उपकरणमा मात्र राखिन्छन्। कुनै पनि सर्भरमा केही पठाइँदैन।"
+    override val aboutDescription = "तपाईंका कागजात र संलग्नकहरू यस उपकरणमा राखिन्छन्, त्यसैले एप अफलाइनमा पनि चल्छ, र तपाईंको डकट्र्याक खातामा सिङ्क हुन्छन्। सम्झना र सेटिङहरू यही उपकरणमा रहन्छन्।"
 
     override val categories = "वर्गहरू"
     override val addCategory = "वर्ग थप्नुहोस्"
@@ -290,4 +305,47 @@ object NeStrings : Strings {
     override val deleteAttachmentMessage = "फाइल यस उपकरणबाट स्थायी रूपमा हटाइनेछ।"
     override val imageLoadFailed = "तस्बिर लोड गर्न सकिएन।"
     override val pdfDocument = "PDF कागजात"
+
+    override val signIn = "साइन इन"
+    override val createAccount = "खाता बनाउनुहोस्"
+    override val signInTitle = "फेरि स्वागत छ"
+    override val signInSubtitle = "आफ्ना कागजातहरू खातामा सिङ्क र सुरक्षित राख्न साइन इन गर्नुहोस्।"
+    override val registerTitle = "आफ्नो खाता बनाउनुहोस्"
+    override val registerSubtitle = "कागजातहरू अफलाइनमा पनि उपलब्ध रहन्छन् र जडान हुँदा सिङ्क हुन्छन्।"
+    override val email = "इमेल"
+    override val password = "पासवर्ड"
+    override val firstName = "पहिलो नाम"
+    override val lastName = "थर"
+    override val phone = "फोन"
+    override val showPassword = "पासवर्ड देखाउनुहोस्"
+    override val hidePassword = "पासवर्ड लुकाउनुहोस्"
+    override val noAccountPrompt = "खाता छैन?"
+    override val haveAccountPrompt = "पहिले नै खाता छ?"
+    override val sessionExpiredMessage = "तपाईंको सत्र समाप्त भयो। जारी राख्न फेरि साइन इन गर्नुहोस् — यस उपकरणको कुनै डाटा हराएको छैन।"
+    override val errorEmailInvalid = "कृपया मान्य इमेल ठेगाना लेख्नुहोस्।"
+    override val errorPasswordRequired = "कृपया पासवर्ड लेख्नुहोस्।"
+    override val errorPasswordLength = "पासवर्ड ८–७२ अक्षरको हुनुपर्छ।"
+    override val errorNameLength = "२–५० अक्षरको हुनुपर्छ।"
+    override val errorInvalidCredentials = "इमेल वा पासवर्ड मिलेन।"
+    override val errorEmailTaken = "यो इमेलको खाता पहिले नै छ।"
+    override val errorServerUnreachable = "सर्भरमा जडान हुन सकेन। इन्टरनेट जडान जाँच गरेर फेरि प्रयास गर्नुहोस्।"
+    override val errorServerRejected = "सर्भरले अनुरोध पूरा गर्न सकेन। फेरि प्रयास गर्नुहोस्।"
+    override val errorLocalNetworkDenied =
+        "नेटवर्कमा रहेको सर्भरसम्म पुग्न डकट्र्याकलाई नजिकका उपकरणहरू अनुमति चाहिन्छ। सेटिङ → एप्स → डकट्र्याक → अनुमतिहरूमा गएर अनुमति दिनुहोस्।"
+
+    override val account = "खाता"
+    override val sync = "सिङ्क"
+    override val syncNow = "अहिले सिङ्क गर्नुहोस्"
+    override val syncing = "सिङ्क हुँदैछ…"
+    override fun lastSynced(time: String) = "अन्तिम सिङ्क $time"
+    override val notSyncedYet = "अहिलेसम्म सिङ्क भएको छैन"
+    override fun syncPending(count: Int) = "${num(count)} परिवर्तन सिङ्क हुन बाँकी"
+    override val syncOffline = "अफलाइन — सर्भरमा जडान हुँदा परिवर्तनहरू सिङ्क हुनेछन्।"
+    override val syncServerError = "सिङ्क असफल भयो। यो आफैं फेरि प्रयास हुनेछ।"
+    override val syncSomeFailed = "केही वस्तु सिङ्क हुन सकेनन् (जस्तै सर्भरले स्वीकार नगर्ने फाइल प्रकार)।"
+    override val signOut = "साइन आउट"
+    override val signOutTitle = "साइन आउट गर्ने?"
+    override val signOutMessage = "तपाईंका कागजातहरू यस उपकरणबाट हटाइनेछन्। सिङ्क भइसकेका सबै खातामा सुरक्षित रहन्छन्।"
+    override fun signOutUnsyncedMessage(count: Int) =
+        "यस उपकरणका ${num(count)} परिवर्तन अझै सर्भरमा पुगेका छैनन्; अहिले साइन आउट गरे ती हराउनेछन्।"
 }

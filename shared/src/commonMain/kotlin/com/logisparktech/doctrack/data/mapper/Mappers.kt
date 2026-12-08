@@ -30,6 +30,7 @@ fun DocumentCategories.toDomain() = Category(
     icon = icon,
     color = color,
     isDefault = isDefault != 0L,
+    isExpiryDateRequired = isExpiryDateRequired != 0L,
 )
 
 /** Categories are looked up by id; unknown ids fall back to a placeholder to stay robust. */

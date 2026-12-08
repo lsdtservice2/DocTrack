@@ -1,6 +1,8 @@
 package com.logisparktech.doctrack.core.platform
 
 import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -123,6 +125,21 @@ actual fun rememberFileSaver(onResult: (Boolean) -> Unit): (suggestedName: Strin
     return { name, bytes, _ ->
         pending = bytes
         launcher.launch(name)
+    }
+}
+
+@Composable
+actual fun rememberLocalNetworkPermissionRequester(onResult: (Boolean) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val callback by rememberUpdatedState(onResult)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { callback(it) }
+    return {
+        when {
+            Build.VERSION.SDK_INT < 37 -> callback(true)
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) ==
+                PackageManager.PERMISSION_GRANTED -> callback(true)
+            else -> launcher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        }
     }
 }
 

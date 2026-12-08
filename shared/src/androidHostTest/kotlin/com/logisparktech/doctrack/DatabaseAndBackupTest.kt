@@ -61,7 +61,7 @@ private class Env {
     val reminders = SqlReminderRepository(db)
     val categories = SqlCategoryRepository(db)
     val attachmentManager = AttachmentManager(attachments, storage)
-    val save = SaveDocumentUseCase(documents, attachmentManager)
+    val save = SaveDocumentUseCase(documents, attachmentManager, categories)
     val delete = DeleteDocumentUseCase(documents, storage)
     val backup = BackupManager(db, storage, attachmentManager, dates)
 }
@@ -128,7 +128,7 @@ class DatabaseAndBackupTest {
     fun frontImageReplacementRemovesOldFile() = runTest {
         val env = Env()
         val cat = env.categories.getCategories().first().id
-        val id = env.save(null, input("ID", cat, null), emptyList(), emptyList(), emptyList())
+        val id = env.save(null, input("ID", cat, LocalDate(2030, 1, 1)), emptyList(), emptyList(), emptyList())
         env.attachmentManager.add(id, PickedFile("a.jpg", byteArrayOf(1), "image/jpeg"), AttachmentType.FRONT_IMAGE)
         env.attachmentManager.add(id, PickedFile("b.jpg", byteArrayOf(2), "image/jpeg"), AttachmentType.FRONT_IMAGE)
         val rows = env.attachments.getAttachments(id)
@@ -151,7 +151,7 @@ class DatabaseAndBackupTest {
 
         val target = Env()
         val otherCat = target.categories.getCategories().first().id
-        target.save(null, input("Old local doc", otherCat, null), emptyList(),
+        target.save(null, input("Old local doc", otherCat, LocalDate(2030, 1, 1)), emptyList(),
             listOf(PendingAttachment(PickedFile("old.pdf", byteArrayOf(9), "application/pdf"), AttachmentType.PDF)), emptyList())
 
         val preview = target.backup.inspect(zip)
@@ -178,7 +178,7 @@ class DatabaseAndBackupTest {
     fun invalidOrTamperedBackupsAreRejectedWithoutChanges() = runTest {
         val env = Env()
         val cat = env.categories.getCategories().first().id
-        env.save(null, input("Keep me", cat, null), emptyList(), emptyList(), emptyList())
+        env.save(null, input("Keep me", cat, LocalDate(2030, 1, 1)), emptyList(), emptyList(), emptyList())
         val zip = env.backup.createBackup()
 
         assertFailsWith<BackupException.InvalidFormat> { env.backup.inspect("garbage".encodeToByteArray()) }
@@ -190,5 +190,38 @@ class DatabaseAndBackupTest {
         assertFailsWith<BackupException.InvalidFormat> { env.backup.inspect(ZipArchive.write(withoutManifest)) }
 
         assertEquals(listOf("Keep me"), env.db.documentQueries.selectEverything().executeAsList().map { it.name })
+    }
+
+    @Test
+    fun expiryRequirementIsPerCategoryAndPersists() = runTest {
+        val env = Env()
+        val required = env.categories.add("Needs expiry", "folder", 1L, isExpiryDateRequired = true)
+        val optional = env.categories.add("No expiry", "folder", 1L, isExpiryDateRequired = false)
+
+        assertFailsWith<IllegalArgumentException> { env.save(null, input("A", required, null), emptyList(), emptyList(), emptyList()) }
+        val id = env.save(null, input("B", optional, null), emptyList(), emptyList(), emptyList())
+        assertNull(env.documents.getDocument(id)!!.expiryDate)
+
+        // Switching an existing category's rule is honoured on the next save and survives re-reading.
+        env.categories.update(required, "Needs expiry", "folder", 1L, isExpiryDateRequired = false)
+        env.save(null, input("C", required, null), emptyList(), emptyList(), emptyList())
+        assertEquals(false, env.categories.getCategories().first { it.id == required }.isExpiryDateRequired)
+
+        // Built-in categories can have the rule changed without touching name/icon.
+        val builtIn = env.categories.getCategories().first { it.isDefault }
+        env.categories.setExpiryDateRequired(builtIn.id, false)
+        assertEquals(false, env.categories.getCategories().first { it.id == builtIn.id }.isExpiryDateRequired)
+    }
+
+    @Test
+    fun categoryExpirySettingSurvivesBackupRestore() = runTest {
+        val env = Env()
+        val optional = env.categories.add("No expiry", "folder", 1L, isExpiryDateRequired = false)
+        env.save(null, input("B", optional, null), emptyList(), emptyList(), emptyList())
+        val zip = env.backup.createBackup()
+
+        val target = Env()
+        target.backup.restore(target.backup.inspect(zip))
+        assertEquals(false, target.categories.getCategories().first { it.id == optional }.isExpiryDateRequired)
     }
 }

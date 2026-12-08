@@ -56,9 +56,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.logisparktech.doctrack.core.notification.AccountReminderSettings
+import com.logisparktech.doctrack.domain.repository.SettingsRepository
+import org.koin.compose.koinInject
 import com.logisparktech.doctrack.app.theme.LocalStatusColors
 import com.logisparktech.doctrack.core.localization.dateFormatter
 import com.logisparktech.doctrack.core.localization.strings
+import com.logisparktech.doctrack.ui.adaptive.AdaptiveContainer
+import com.logisparktech.doctrack.ui.adaptive.ContentWidth
+import com.logisparktech.doctrack.ui.adaptive.centeredContent
 import com.logisparktech.doctrack.domain.model.Attachment
 import com.logisparktech.doctrack.domain.model.AttachmentType
 import com.logisparktech.doctrack.domain.model.DocumentWithExpiry
@@ -86,6 +92,9 @@ fun DocumentDetailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val deleted by viewModel.deleted.collectAsStateWithLifecycle()
+    // Signed in: the server sends the account's reminders, the same for every document.
+    val serverManaged by koinInject<AccountReminderSettings>().serverManaged.collectAsStateWithLifecycle(false)
+    val appSettings by koinInject<SettingsRepository>().settings.collectAsStateWithLifecycle(null)
     val s = strings
     var confirmDelete by remember { mutableStateOf(false) }
     var addReminder by remember { mutableStateOf(false) }
@@ -112,45 +121,84 @@ fun DocumentDetailScreen(
         when {
             state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             item == null -> EmptyState(Icons.Outlined.SearchOff, s.documentNotFound, modifier = Modifier.padding(padding))
-            else -> Column(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                HeaderCard(item)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { onRenew(item.document.id) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Icon(Icons.Outlined.Autorenew, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(s.renew)
+            else -> AdaptiveContainer(ContentWidth.Wide, Modifier.fillMaxSize().padding(padding)) { gutter ->
+                val overview: @Composable () -> Unit = {
+                    HeaderCard(item)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onClick = { onRenew(item.document.id) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Icon(Icons.Outlined.Autorenew, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(s.renew)
+                        }
+                        if (!serverManaged) OutlinedButton(
+                            onClick = { addReminder = true },
+                            enabled = item.document.expiryDate != null,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        ) {
+                            Icon(Icons.Outlined.NotificationAdd, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(s.addReminder, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
-                    OutlinedButton(
-                        onClick = { addReminder = true },
-                        enabled = item.document.expiryDate != null,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    InfoCard(item, onRenewalInProgress = viewModel::setRenewalInProgress)
+                }
+                val attachments: @Composable () -> Unit = { AttachmentsCard(state.attachments, onOpenAttachment) }
+                val reminders: @Composable () -> Unit = {
+                    if (serverManaged) {
+                        AccountRemindersCard(item, AccountReminderSettings.serverReminderDays(appSettings?.defaultReminderDays.orEmpty()))
+                    } else {
+                        RemindersCard(item, state.reminders.map { it.daysBefore }, viewModel::removeReminder)
+                    }
+                }
+                val notes: @Composable () -> Unit = {
+                    if (item.document.description.isNotBlank() || item.document.notes.isNotBlank()) {
+                        DetailCard(s.notes) {
+                            if (item.document.description.isNotBlank()) {
+                                Text(s.description, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(item.document.description, style = MaterialTheme.typography.bodyMedium)
+                                Spacer(Modifier.height(8.dp))
+                            }
+                            if (item.document.notes.isNotBlank()) {
+                                Text(s.notes, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(item.document.notes, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
+                val history: @Composable () -> Unit = { HistoryCard(state.history) }
+
+                if (gutter.contentWidth >= TWO_COLUMN_MIN) {
+                    // Tablets / landscape: overview and notes on the left, files, reminders and history on the right.
+                    Row(
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = gutter.start, end = gutter.end, top = 16.dp, bottom = 40.dp),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        Icon(Icons.Outlined.NotificationAdd, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(s.addReminder, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                InfoCard(item, onRenewalInProgress = viewModel::setRenewalInProgress)
-                AttachmentsCard(state.attachments, onOpenAttachment)
-                RemindersCard(item, state.reminders.map { it.daysBefore }, viewModel::removeReminder)
-                if (item.document.description.isNotBlank() || item.document.notes.isNotBlank()) {
-                    DetailCard(s.notes) {
-                        if (item.document.description.isNotBlank()) {
-                            Text(s.description, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(item.document.description, style = MaterialTheme.typography.bodyMedium)
-                            Spacer(Modifier.height(8.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            overview()
+                            notes()
                         }
-                        if (item.document.notes.isNotBlank()) {
-                            Text(s.notes, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(item.document.notes, style = MaterialTheme.typography.bodyMedium)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            attachments()
+                            reminders()
+                            history()
                         }
                     }
+                } else {
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).centeredContent().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        overview()
+                        attachments()
+                        reminders()
+                        notes()
+                        history()
+                        Spacer(Modifier.height(24.dp))
+                    }
                 }
-                HistoryCard(state.history)
-                Spacer(Modifier.height(24.dp))
             }
         }
     }
@@ -172,6 +220,8 @@ fun DocumentDetailScreen(
         )
     }
 }
+
+private val TWO_COLUMN_MIN = 760.dp
 
 @Composable
 private fun HeaderCard(item: DocumentWithExpiry) {
@@ -221,7 +271,7 @@ private fun InfoCard(item: DocumentWithExpiry, onRenewalInProgress: (Boolean) ->
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         InfoRow(s.issueDate, f.formatOrNull(doc.issueDate))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        InfoRow(s.expiryDate, f.formatOrNull(doc.expiryDate))
+        InfoRow(s.expiryDate, doc.expiryDate?.let { f.format(it) } ?: s.noExpiryDate)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         InfoRow(s.renewalDate, f.formatOrNull(doc.renewalDate))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -295,6 +345,23 @@ private fun AttachmentsCard(attachments: List<Attachment>, onOpen: (Long) -> Uni
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AccountRemindersCard(item: DocumentWithExpiry, days: List<Int>) {
+    val s = strings
+    DetailCard(s.reminders) {
+        Text(
+            when {
+                item.document.expiryDate == null -> s.noReminderWithoutExpiry
+                item.document.renewalInProgress -> s.remindersPausedForRenewal
+                days.isEmpty() -> s.noReminders
+                else -> s.documentRemindersFromAccount(days.joinToString(", ") { s.daysBefore(it) })
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 @Composable
 private fun RemindersCard(item: DocumentWithExpiry, days: List<Int>, onRemove: (Int) -> Unit) {
     val s = strings

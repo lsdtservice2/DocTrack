@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Timelapse
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,13 +52,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.logisparktech.doctrack.core.localization.Strings
+import com.logisparktech.doctrack.core.notification.AccountReminderSettings
 import com.logisparktech.doctrack.core.localization.strings
+import com.logisparktech.doctrack.ui.adaptive.AdaptiveContainer
+import com.logisparktech.doctrack.ui.adaptive.ContentWidth
 import com.logisparktech.doctrack.core.platform.BiometricAuthenticator
 import com.logisparktech.doctrack.domain.model.AppLanguage
 import com.logisparktech.doctrack.domain.model.AppSettings
 import com.logisparktech.doctrack.domain.model.CalendarType
 import com.logisparktech.doctrack.domain.model.ThemeMode
 import com.logisparktech.doctrack.domain.repository.SettingsRepository
+import com.logisparktech.doctrack.feature.account.AccountSection
 import com.logisparktech.doctrack.feature.add_document.CustomReminderDialog
 import com.logisparktech.doctrack.ui.components.ClickableRow
 import com.logisparktech.doctrack.ui.components.SectionHeader
@@ -91,95 +97,133 @@ fun SettingsScreen(
     val current = settings ?: return
     val s = strings
     val biometric = koinInject<BiometricAuthenticator>()
+    val accountReminders = koinInject<AccountReminderSettings>()
+    val serverManaged by accountReminders.serverManaged.collectAsStateWithLifecycle(false)
+    var sendingTest by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
 
-    LazyColumn(
-        contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp,
-            top = contentPadding.calculateTopPadding() + 8.dp,
-            bottom = contentPadding.calculateBottomPadding() + 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        item { Text(s.settings, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp)) }
+    AdaptiveContainer(ContentWidth.List, insets = contentPadding) { gutter ->
+        LazyColumn(
+            contentPadding = gutter.padding(
+                top = contentPadding.calculateTopPadding() + 8.dp,
+                bottom = contentPadding.calculateBottomPadding() + 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item { Text(s.settings, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp)) }
 
-        item { SectionHeader(s.general) }
-        item {
-            SettingsCard {
-                ClickableRow(s.languageLabel, if (current.language == AppLanguage.EN) s.english else s.nepali, Icons.Outlined.Language, { dialog = SettingsDialog.LANGUAGE }, chevron())
-                Divider()
-                ClickableRow(s.calendarSystem, calendarLabel(s, current.calendarType), Icons.Outlined.CalendarMonth, { dialog = SettingsDialog.CALENDAR }, chevron())
+            item { SectionHeader(s.account) }
+            item { AccountSection() }
+
+            item { SectionHeader(s.general) }
+            item {
+                SettingsCard {
+                    ClickableRow(s.languageLabel, if (current.language == AppLanguage.EN) s.english else s.nepali, Icons.Outlined.Language, { dialog = SettingsDialog.LANGUAGE }, chevron())
+                    Divider()
+                    ClickableRow(s.calendarSystem, calendarLabel(s, current.calendarType), Icons.Outlined.CalendarMonth, { dialog = SettingsDialog.CALENDAR }, chevron())
+                }
             }
-        }
 
-        item { SectionHeader(s.appearance) }
-        item {
-            SettingsCard {
-                ClickableRow(s.theme, themeLabel(s, current.theme), Icons.Outlined.Palette, { dialog = SettingsDialog.THEME }, chevron())
+            item { SectionHeader(s.appearance) }
+            item {
+                SettingsCard {
+                    ClickableRow(s.theme, themeLabel(s, current.theme), Icons.Outlined.Palette, { dialog = SettingsDialog.THEME }, chevron())
+                }
             }
-        }
 
-        item { SectionHeader(s.remindersSection) }
-        item {
-            SettingsCard {
-                ClickableRow(
-                    s.expiryWarningThreshold, s.expiryWarningDescription(current.expiryWarningDays),
-                    Icons.Outlined.Timelapse, { dialog = SettingsDialog.THRESHOLD }, chevron(),
-                )
-                Divider()
-                ClickableRow(
-                    s.defaultReminders,
-                    current.defaultReminderDays.joinToString(", ") { s.daysBefore(it) }.ifEmpty { s.notSet },
-                    Icons.Outlined.NotificationsActive, { dialog = SettingsDialog.REMINDERS }, chevron(),
-                )
-                Divider()
-                ClickableRow(s.reminderTime, s.formatHour(current.reminderHour), Icons.Outlined.Schedule, { dialog = SettingsDialog.HOUR }, chevron())
-            }
-        }
-
-        item { SectionHeader(s.security) }
-        item {
-            SettingsCard {
-                val available = remember { biometric.isAvailable() }
-                ClickableRow(
-                    title = s.biometricLock,
-                    subtitle = if (available) s.biometricLockDescription else s.biometricUnavailable,
-                    icon = Icons.Outlined.Fingerprint,
-                    onClick = {},
-                ) {
-                    Switch(
-                        checked = current.biometricLockEnabled,
-                        enabled = available,
-                        onCheckedChange = { enable ->
-                            scope.launch {
-                                // Require a successful authentication before changing the lock.
-                                if (biometric.authenticate(s.biometricLock, s.unlockReason, s.cancel)) {
-                                    viewModel.update { it.copy(biometricLockEnabled = enable) }
-                                } else {
-                                    snackbar.showSnackbar(s.authenticationFailed)
+            item { SectionHeader(s.remindersSection) }
+            item {
+                SettingsCard {
+                    ClickableRow(
+                        s.expiryWarningThreshold, s.expiryWarningDescription(current.expiryWarningDays),
+                        Icons.Outlined.Timelapse, { dialog = SettingsDialog.THRESHOLD }, chevron(),
+                    )
+                    Divider()
+                    ClickableRow(
+                        s.defaultReminders,
+                        current.defaultReminderDays.joinToString(", ") { s.daysBefore(it) }.ifEmpty { s.notSet },
+                        Icons.Outlined.NotificationsActive, { dialog = SettingsDialog.REMINDERS }, chevron(),
+                    )
+                    Divider()
+                    ClickableRow(s.reminderTime, s.formatHour(current.reminderHour), Icons.Outlined.Schedule, { dialog = SettingsDialog.HOUR }, chevron())
+                    if (serverManaged) {
+                        Divider()
+                        ClickableRow(
+                            title = s.sendTestNotification,
+                            icon = Icons.Outlined.NotificationsActive,
+                            onClick = {
+                                if (!sendingTest) scope.launch {
+                                    sendingTest = true
+                                    val message = when (accountReminders.sendTest()) {
+                                        AccountReminderSettings.TestResult.SENT -> s.testNotificationSent
+                                        AccountReminderSettings.TestResult.NO_DEVICES -> s.testNotificationNoDevices
+                                        AccountReminderSettings.TestResult.FAILED -> s.testNotificationFailed
+                                    }
+                                    sendingTest = false
+                                    snackbar.showSnackbar(message)
                                 }
-                            }
-                        },
+                            },
+                        ) {
+                            if (sendingTest) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        }
+                    }
+                }
+            }
+            if (serverManaged) {
+                item {
+                    Text(
+                        s.accountRemindersNote,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 }
             }
-        }
 
-        item { SectionHeader(s.data) }
-        item {
-            SettingsCard {
-                ClickableRow(s.manageCategories, null, Icons.Outlined.Category, onOpenCategories, chevron())
-                Divider()
-                ClickableRow(s.backupAndRestore, s.backupOfflineNote, Icons.Outlined.Backup, onOpenBackup, chevron())
+            item { SectionHeader(s.security) }
+            item {
+                SettingsCard {
+                    val available = remember { biometric.isAvailable() }
+                    ClickableRow(
+                        title = s.biometricLock,
+                        subtitle = if (available) s.biometricLockDescription else s.biometricUnavailable,
+                        icon = Icons.Outlined.Fingerprint,
+                        onClick = {},
+                    ) {
+                        Switch(
+                            checked = current.biometricLockEnabled,
+                            enabled = available,
+                            onCheckedChange = { enable ->
+                                scope.launch {
+                                    // Require a successful authentication before changing the lock.
+                                    if (biometric.authenticate(s.biometricLock, s.unlockReason, s.cancel)) {
+                                        viewModel.update { it.copy(biometricLockEnabled = enable) }
+                                    } else {
+                                        snackbar.showSnackbar(s.authenticationFailed)
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
             }
-        }
 
-        item { SectionHeader(s.about) }
-        item {
-            SettingsCard {
-                ClickableRow("${s.appName} · ${s.version} ${s.num(1)}.${s.num(0)}", s.aboutDescription, Icons.Outlined.Info, {})
+            item { SectionHeader(s.data) }
+            item {
+                SettingsCard {
+                    ClickableRow(s.manageCategories, null, Icons.Outlined.Category, onOpenCategories, chevron())
+                    Divider()
+                    ClickableRow(s.backupAndRestore, s.backupOfflineNote, Icons.Outlined.Backup, onOpenBackup, chevron())
+                }
+            }
+
+            item { SectionHeader(s.about) }
+            item {
+                SettingsCard {
+                    ClickableRow("${s.appName} · ${s.version} ${s.num(1)}.${s.num(0)}", s.aboutDescription, Icons.Outlined.Info, {})
+                }
             }
         }
     }

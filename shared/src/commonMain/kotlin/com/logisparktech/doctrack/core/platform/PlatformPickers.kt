@@ -23,6 +23,13 @@ expect fun rememberFilePicker(type: PickType, onResult: (PickResult) -> Unit): (
 @Composable
 expect fun rememberFileSaver(onResult: (Boolean) -> Unit): (suggestedName: String, bytes: ByteArray, mimeType: String) -> Unit
 
+/**
+ * Returns a launcher that makes sure the app may connect to devices on the local network, asking
+ * if needed (Android 17+ "Nearby devices"). Calls back true when allowed; always true elsewhere.
+ */
+@Composable
+expect fun rememberLocalNetworkPermissionRequester(onResult: (Boolean) -> Unit): () -> Unit
+
 /** Returns a launcher that requests notification permission. */
 @Composable
 expect fun rememberNotificationPermissionRequester(onResult: (Boolean) -> Unit): () -> Unit

@@ -115,6 +115,9 @@ interface Strings {
     val errorNameRequired: String
     val errorCategoryRequired: String
     val errorExpiryBeforeIssue: String
+    val errorExpiryRequired: String
+    val expiryDateRequired: String
+    val expiryDateRequiredHint: String
     fun errorReminderDaysRange(max: Int): String
     val errorSaveFailed: String
     val errorFileRead: String
@@ -196,6 +199,8 @@ interface Strings {
     fun notificationBody(documentName: String, daysBefore: Int): String
     val notificationChannelName: String
     val notificationChannelDescription: String
+    val pushChannelName: String
+    val pushChannelDescription: String
 
     // Settings
     val settings: String
@@ -218,6 +223,15 @@ interface Strings {
     fun expiryWarningDescription(days: Int): String
     val defaultReminders: String
     val reminderTime: String
+    /** Under the reminder settings while signed in: the server sends the reminders. */
+    val accountRemindersNote: String
+    /** Document details/form while signed in: the account's reminder days. */
+    fun documentRemindersFromAccount(days: String): String
+    val remindersPausedForRenewal: String
+    val sendTestNotification: String
+    val testNotificationSent: String
+    val testNotificationNoDevices: String
+    val testNotificationFailed: String
     fun formatHour(hour: Int): String
     val biometricLock: String
     val biometricLockDescription: String
@@ -282,6 +296,49 @@ interface Strings {
     val deleteAttachmentMessage: String
     val imageLoadFailed: String
     val pdfDocument: String
+
+    // Sign in / register
+    val signIn: String
+    val createAccount: String
+    val signInTitle: String
+    val signInSubtitle: String
+    val registerTitle: String
+    val registerSubtitle: String
+    val email: String
+    val password: String
+    val firstName: String
+    val lastName: String
+    val phone: String
+    val showPassword: String
+    val hidePassword: String
+    val noAccountPrompt: String
+    val haveAccountPrompt: String
+    val sessionExpiredMessage: String
+    val errorEmailInvalid: String
+    val errorPasswordRequired: String
+    val errorPasswordLength: String
+    val errorNameLength: String
+    val errorInvalidCredentials: String
+    val errorEmailTaken: String
+    val errorServerUnreachable: String
+    val errorServerRejected: String
+    val errorLocalNetworkDenied: String
+
+    // Account & sync
+    val account: String
+    val sync: String
+    val syncNow: String
+    val syncing: String
+    fun lastSynced(time: String): String
+    val notSyncedYet: String
+    fun syncPending(count: Int): String
+    val syncOffline: String
+    val syncServerError: String
+    val syncSomeFailed: String
+    val signOut: String
+    val signOutTitle: String
+    val signOutMessage: String
+    fun signOutUnsyncedMessage(count: Int): String
 }
 
 private const val DEVANAGARI_DIGITS = "०१२३४५६७८९"

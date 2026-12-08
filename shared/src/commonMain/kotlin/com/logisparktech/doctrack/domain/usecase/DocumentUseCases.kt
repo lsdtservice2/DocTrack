@@ -5,14 +5,20 @@ import com.logisparktech.doctrack.domain.model.AttachmentType
 import com.logisparktech.doctrack.domain.model.DocumentInput
 import com.logisparktech.doctrack.domain.model.PickedFile
 import com.logisparktech.doctrack.domain.repository.AttachmentRepository
+import com.logisparktech.doctrack.domain.repository.CategoryRepository
 import com.logisparktech.doctrack.domain.repository.DocumentRepository
 import kotlinx.datetime.LocalDate
 
-enum class DocumentValidationError { NAME_REQUIRED, CATEGORY_REQUIRED, EXPIRY_BEFORE_ISSUE }
+enum class DocumentValidationError { NAME_REQUIRED, CATEGORY_REQUIRED, EXPIRY_REQUIRED, EXPIRY_BEFORE_ISSUE }
 
-fun validateDocument(input: DocumentInput): Set<DocumentValidationError> = buildSet {
+/**
+ * Single source of truth for add and edit. [expiryRequired] comes from the selected category's
+ * `isExpiryDateRequired` setting, so changing category changes the outcome immediately.
+ */
+fun validateDocument(input: DocumentInput, expiryRequired: Boolean): Set<DocumentValidationError> = buildSet {
     if (input.name.isBlank()) add(DocumentValidationError.NAME_REQUIRED)
     if (input.categoryId <= 0) add(DocumentValidationError.CATEGORY_REQUIRED)
+    if (expiryRequired && input.expiryDate == null) add(DocumentValidationError.EXPIRY_REQUIRED)
     if (input.issueDate != null && input.expiryDate != null && input.expiryDate < input.issueDate) {
         add(DocumentValidationError.EXPIRY_BEFORE_ISSUE)
     }
@@ -58,6 +64,7 @@ class AttachmentManager(
 class SaveDocumentUseCase(
     private val documents: DocumentRepository,
     private val attachmentManager: AttachmentManager,
+    private val categories: CategoryRepository,
 ) {
     /** Returns the document id. Throws [IllegalArgumentException] when validation fails. */
     suspend operator fun invoke(
@@ -67,7 +74,8 @@ class SaveDocumentUseCase(
         newAttachments: List<PendingAttachment>,
         removedAttachmentIds: List<Long>,
     ): Long {
-        require(validateDocument(input).isEmpty()) { "Invalid document" }
+        val expiryRequired = categories.getCategories().firstOrNull { it.id == input.categoryId }?.isExpiryDateRequired ?: true
+        require(validateDocument(input, expiryRequired).isEmpty()) { "Invalid document" }
         val days = if (input.expiryDate == null) emptyList() else reminderDays
         val documentId = if (id == null) {
             documents.insert(input, days)

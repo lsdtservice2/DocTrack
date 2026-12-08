@@ -3,8 +3,21 @@ package com.logisparktech.doctrack.di
 import com.logisparktech.doctrack.core.common.DateProvider
 import com.logisparktech.doctrack.core.common.SystemDateProvider
 import com.logisparktech.doctrack.core.database.DatabaseDriverFactory
+import com.logisparktech.doctrack.core.notification.AccountReminderSettings
 import com.logisparktech.doctrack.core.notification.ReminderSyncService
+import com.logisparktech.doctrack.core.push.PushMessageHandler
+import com.logisparktech.doctrack.core.push.PushRegistrar
+import com.logisparktech.doctrack.core.push.PushTokenStore
+import com.logisparktech.doctrack.core.storage.FileStorage
 import com.logisparktech.doctrack.data.backup.BackupManager
+import com.logisparktech.doctrack.data.remote.DocTrackApi
+import com.logisparktech.doctrack.data.remote.createHttpClient
+import io.ktor.client.HttpClient
+import com.logisparktech.doctrack.data.sync.AccountService
+import com.logisparktech.doctrack.data.sync.SessionRepository
+import com.logisparktech.doctrack.data.sync.SyncManager
+import com.logisparktech.doctrack.feature.account.AccountViewModel
+import com.logisparktech.doctrack.feature.auth.AuthViewModel
 import com.logisparktech.doctrack.data.repository.SqlAttachmentRepository
 import com.logisparktech.doctrack.data.repository.SqlCategoryRepository
 import com.logisparktech.doctrack.data.repository.SqlDocumentRepository
@@ -64,11 +77,56 @@ val dataModule = module {
     single<SettingsRepository> { SqlSettingsRepository(get()) }
 
     single { AttachmentManager(get(), get()) }
-    factory { SaveDocumentUseCase(get(), get()) }
+    factory { SaveDocumentUseCase(get(), get(), get()) }
     factory { DeleteDocumentUseCase(get(), get()) }
     factory { RenewDocumentUseCase(get()) }
-    single { ReminderSyncService(get(), get(), get(), get(), get()) }
+    single {
+        ReminderSyncService(get(), get(), get(), get(), get(), serverManaged = get<AccountReminderSettings>().serverManaged)
+    }
     single { BackupManager(get(), get(), get(), get()) }
+
+    // Server sync
+    single<HttpClient> { createHttpClient() }
+    single<SessionRepository> { SessionRepository(get<DocTrackDatabase>()) }
+    single { PushTokenStore() }
+    single<DocTrackApi> {
+        val session = get<SessionRepository>()
+        DocTrackApi(client = get<HttpClient>(), credentials = { session.credentials() })
+    }
+    single<SyncManager> {
+        SyncManager(
+            db = get<DocTrackDatabase>(),
+            api = get<DocTrackApi>(),
+            session = get<SessionRepository>(),
+            storage = get<FileStorage>(),
+            settings = get<SettingsRepository>(),
+            dateProvider = get<DateProvider>(),
+        )
+    }
+    single<AccountService> {
+        AccountService(
+            api = get<DocTrackApi>(),
+            session = get<SessionRepository>(),
+            sync = get<SyncManager>(),
+            db = get<DocTrackDatabase>(),
+            storage = get<FileStorage>(),
+            push = get<PushRegistrar>(),
+        )
+    }
+
+    // Push notifications (FCM). PushPlatformInfo comes from the platform module.
+    single {
+        PushRegistrar(
+            api = get<DocTrackApi>(),
+            session = get<SessionRepository>(),
+            tokens = get<PushTokenStore>(),
+            platform = get(),
+        )
+    }
+    single {
+        AccountReminderSettings(get<DocTrackApi>(), get<SessionRepository>(), get<SettingsRepository>(), get<DateProvider>())
+    }
+    single { PushMessageHandler(get<DocTrackDatabase>(), get<SyncManager>(), get<CoroutineScope>(APP_SCOPE)) }
 }
 
 val viewModelModule = module {
@@ -91,6 +149,15 @@ val viewModelModule = module {
     viewModel { SettingsViewModel(get()) }
     viewModel { CategoriesViewModel(get()) }
     viewModel { BackupViewModel(get(), get()) }
+    viewModel { AuthViewModel(accounts = get<AccountService>(), session = get<SessionRepository>()) }
+    viewModel {
+        AccountViewModel(
+            session = get<SessionRepository>(),
+            sync = get<SyncManager>(),
+            accounts = get<AccountService>(),
+            appScope = get<CoroutineScope>(APP_SCOPE),
+        )
+    }
 }
 
 /** Starts Koin once and kicks off background housekeeping. Safe to call more than once. */
@@ -103,6 +170,9 @@ fun initKoin(config: KoinAppDeclaration? = null): KoinApplication? {
     val koin = app.koin
     val scope = koin.get<CoroutineScope>(APP_SCOPE)
     koin.get<ReminderSyncService>().start(scope)
+    koin.get<SyncManager>().start(scope)
+    koin.get<PushRegistrar>().start(scope)
+    koin.get<AccountReminderSettings>().start(scope)
     scope.launch { runCatching { koin.get<AttachmentManager>().cleanupOrphans() } }
     return app
 }

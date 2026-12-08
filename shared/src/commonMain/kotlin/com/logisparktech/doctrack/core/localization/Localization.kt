@@ -16,3 +16,6 @@ val strings: Strings
 
 val dateFormatter: DateFormatter
     @Composable @ReadOnlyComposable get() = LocalDateFormatter.current
+
+/** Persists the user's preferred calendar system; used by the date picker's AD/BS switch. */
+val LocalCalendarTypeChanger = staticCompositionLocalOf<(CalendarType) -> Unit> { {} }

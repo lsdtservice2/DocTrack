@@ -54,8 +54,10 @@ interface RenewalRepository {
 interface CategoryRepository {
     fun observeCategories(): Flow<List<Category>>
     suspend fun getCategories(): List<Category>
-    suspend fun add(name: String, icon: String, color: Long): Long
-    suspend fun update(id: Long, name: String, icon: String, color: Long)
+    suspend fun add(name: String, icon: String, color: Long, isExpiryDateRequired: Boolean = true): Long
+    suspend fun update(id: Long, name: String, icon: String, color: Long, isExpiryDateRequired: Boolean = true)
+    /** Allowed for built-in categories too (their name/icon/colour stay fixed). */
+    suspend fun setExpiryDateRequired(id: Long, required: Boolean)
     suspend fun documentCount(id: Long): Int
     suspend fun delete(id: Long)
 }

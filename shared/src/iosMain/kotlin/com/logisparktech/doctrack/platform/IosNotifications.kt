@@ -3,6 +3,9 @@ package com.logisparktech.doctrack.platform
 import com.logisparktech.doctrack.core.notification.NotificationNavigator
 import com.logisparktech.doctrack.core.notification.NotificationScheduler
 import com.logisparktech.doctrack.core.notification.ScheduledNotification
+import com.logisparktech.doctrack.core.push.PushMessageHandler
+import com.logisparktech.doctrack.core.push.PushPayload
+import com.logisparktech.doctrack.core.push.pushData
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.Foundation.NSCalendar
 import platform.Foundation.NSCalendarUnitDay
@@ -29,12 +32,14 @@ import platform.UserNotifications.UNNotificationPresentationOptions
 import platform.UserNotifications.UNNotificationRequest
 import platform.UserNotifications.UNNotificationResponse
 import platform.UserNotifications.UNNotificationSound
+import platform.UserNotifications.UNPushNotificationTrigger
 import platform.UserNotifications.UNUserNotificationCenter
 import platform.UserNotifications.UNUserNotificationCenterDelegateProtocol
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import kotlin.coroutines.resume
+import org.koin.mp.KoinPlatform
 
 private const val ID_PREFIX = "doctrack-"
 private const val KEY_DOCUMENT_ID = "documentId"
@@ -84,7 +89,11 @@ class IosNotificationScheduler : NotificationScheduler {
     }
 }
 
-/** Shows reminders while the app is open and routes taps to the document details screen. */
+/**
+ * Shows reminders and push alerts while the app is open and routes taps to the document details
+ * screen. Local reminders carry the local document id (a number); server expiry reminders carry the
+ * server's id (a string) and are resolved through PushMessageHandler.
+ */
 object IosNotificationDelegate : NSObject(), UNUserNotificationCenterDelegateProtocol {
     fun install() {
         UNUserNotificationCenter.currentNotificationCenter().delegate = this
@@ -95,6 +104,10 @@ object IosNotificationDelegate : NSObject(), UNUserNotificationCenterDelegatePro
         willPresentNotification: UNNotification,
         withCompletionHandler: (UNNotificationPresentationOptions) -> Unit,
     ) {
+        val request = willPresentNotification.request
+        if (request.trigger is UNPushNotificationTrigger) {
+            KoinPlatform.getKoin().get<PushMessageHandler>().onMessage(request.content.userInfo.pushData())
+        }
         withCompletionHandler(
             UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionList or UNNotificationPresentationOptionSound
         )
@@ -106,6 +119,13 @@ object IosNotificationDelegate : NSObject(), UNUserNotificationCenterDelegatePro
         withCompletionHandler: () -> Unit,
     ) {
         val info = didReceiveNotificationResponse.notification.request.content.userInfo
+        val push = info.pushData()
+        if (push.containsKey(PushPayload.KEY_TYPE)) {
+            val handler = KoinPlatform.getKoin().get<PushMessageHandler>()
+            handler.documentToOpen(push)?.let(handler::openDocument)
+            withCompletionHandler()
+            return
+        }
         val id = (info[KEY_DOCUMENT_ID] as? NSNumber)?.longLongValue
         if (id != null && id > 0) {
             dispatch_async(dispatch_get_main_queue()) { NotificationNavigator.openDocument(id) }

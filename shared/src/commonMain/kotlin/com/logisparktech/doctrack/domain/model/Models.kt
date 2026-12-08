@@ -9,6 +9,8 @@ data class Category(
     val icon: String,
     val color: Long,
     val isDefault: Boolean,
+    /** When true, documents in this category must have an expiry date. */
+    val isExpiryDateRequired: Boolean = true,
 )
 
 data class Document(
@@ -97,6 +99,36 @@ enum class CalendarType { AD, BS;
 enum class ThemeMode { SYSTEM, LIGHT, DARK;
     companion object { fun fromName(name: String) = entries.firstOrNull { it.name == name } ?: SYSTEM }
 }
+
+/** The DocTrack account this device is signed in to. */
+data class Account(val userId: String, val email: String, val firstName: String, val lastName: String) {
+    val displayName: String get() = "$firstName $lastName".trim().ifEmpty { email }
+}
+
+data class SessionState(
+    /** Base URL of the API, ending in /api/v1. */
+    val serverUrl: String,
+    /** Null when nobody has signed in (or after sign-out). Kept when only the token expired. */
+    val account: Account?,
+    val hasToken: Boolean,
+    /** Last email used, to prefill the sign-in form. */
+    val lastEmail: String?,
+    val lastSyncAt: Long?,
+) {
+    val isSignedIn: Boolean get() = account != null && hasToken
+    /** Signed in before, but the server rejected the token: the same account must sign in again. */
+    val isExpired: Boolean get() = account != null && !hasToken
+}
+
+enum class SyncProblem { OFFLINE, SERVER_ERROR, SOME_ITEMS_FAILED }
+
+data class SyncStatus(
+    val running: Boolean = false,
+    val lastSyncAt: Long? = null,
+    val problem: SyncProblem? = null,
+    /** Local changes not yet on the server. */
+    val pending: Int = 0,
+)
 
 data class AppSettings(
     val language: AppLanguage = AppLanguage.EN,

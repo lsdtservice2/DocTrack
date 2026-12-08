@@ -1,0 +1,22 @@
+-- Server records deleted on this device that still have to be deleted on the server.
+-- kind: CATEGORY, DOCUMENT, ATTACHMENT.
+CREATE TABLE SyncTombstones (
+    kind TEXT NOT NULL,
+    remoteId TEXT NOT NULL,
+    PRIMARY KEY (kind, remoteId)
+);
+
+insert:
+INSERT OR IGNORE INTO SyncTombstones(kind, remoteId) VALUES (?, ?);
+
+selectByKind:
+SELECT remoteId FROM SyncTombstones WHERE kind = ?;
+
+delete:
+DELETE FROM SyncTombstones WHERE kind = ? AND remoteId = ?;
+
+count:
+SELECT COUNT(*) FROM SyncTombstones;
+
+deleteAll:
+DELETE FROM SyncTombstones;

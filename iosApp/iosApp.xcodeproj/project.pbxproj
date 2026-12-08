@@ -6,6 +6,11 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A1F0C0DE13020000F1B00004 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1F0C0DE13020000F1B00002 /* FirebaseCore */; };
+		A1F0C0DE13020000F1B00005 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = A1F0C0DE13020000F1B00003 /* FirebaseMessaging */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		BEE67C6A28501043CB7B4545 /* DocTrack.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DocTrack.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -15,6 +20,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
+				iosApp.entitlements,
 			);
 			target = 4B5805C318688E43961FCAAF /* iosApp */;
 		};
@@ -41,6 +47,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1F0C0DE13020000F1B00004 /* FirebaseCore in Frameworks */,
+				A1F0C0DE13020000F1B00005 /* FirebaseMessaging in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -85,6 +93,8 @@
 			);
 			name = iosApp;
 			packageProductDependencies = (
+				A1F0C0DE13020000F1B00002 /* FirebaseCore */,
+				A1F0C0DE13020000F1B00003 /* FirebaseMessaging */,
 			);
 			productName = iosApp;
 			productReference = BEE67C6A28501043CB7B4545 /* DocTrack.app */;
@@ -114,6 +124,9 @@
 			);
 			mainGroup = 9F167FEF85832901CFC7E2B1;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A1F0C0DE13020000F1B00001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 8D9D416BA722F976893AB661 /* Products */;
 			projectDirPath = "";
@@ -297,6 +310,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_ENTITLEMENTS = iosApp/iosApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
 				DEVELOPMENT_TEAM = "${TEAM_ID}";
@@ -325,6 +339,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_ENTITLEMENTS = iosApp/iosApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
 				DEVELOPMENT_TEAM = "${TEAM_ID}";
@@ -368,6 +383,30 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A1F0C0DE13020000F1B00001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.2.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A1F0C0DE13020000F1B00002 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1F0C0DE13020000F1B00001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		A1F0C0DE13020000F1B00003 /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1F0C0DE13020000F1B00001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = F1C810DE6ABD40BAA2C815C7 /* Project object */;
 }

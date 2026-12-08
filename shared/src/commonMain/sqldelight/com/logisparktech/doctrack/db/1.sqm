@@ -1,0 +1,2 @@
+-- Per-category switch for whether documents must have an expiry date. Existing categories keep requiring one.
+ALTER TABLE DocumentCategories ADD COLUMN isExpiryDateRequired INTEGER NOT NULL DEFAULT 1;

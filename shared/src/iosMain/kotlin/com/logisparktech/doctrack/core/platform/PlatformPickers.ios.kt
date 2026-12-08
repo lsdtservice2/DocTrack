@@ -156,6 +156,13 @@ actual fun rememberFileSaver(onResult: (Boolean) -> Unit): (suggestedName: Strin
     }
 }
 
+/** iOS asks for local network access by itself on the first connection (NSLocalNetworkUsageDescription). */
+@Composable
+actual fun rememberLocalNetworkPermissionRequester(onResult: (Boolean) -> Unit): () -> Unit {
+    val callback by rememberUpdatedState(onResult)
+    return { callback(true) }
+}
+
 @Composable
 actual fun rememberNotificationPermissionRequester(onResult: (Boolean) -> Unit): () -> Unit {
     val callback by rememberUpdatedState(onResult)

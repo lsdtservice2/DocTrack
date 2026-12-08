@@ -5,7 +5,7 @@
 !src/**/build/
 *.hprof
 
-# ---------- Local machine config & secrets ----------
+# ---------- Local Machine Config & Secrets ----------
 local.properties
 keystore.properties
 signing.properties
@@ -15,15 +15,18 @@ signing.properties
 *.mobileprovision
 .env
 .env.*
+google-services.json
+GoogleService-Info.plist
 
-# ---------- IDEs ----------
+# ---------- IDEs & Agent Tools ----------
 .idea/
 *.iml
 *.ipr
 *.iws
 .fleet/
 .vscode/
-.claude/settings.local.json
+.claude/
+.artifacts/
 
 # ---------- Android ----------
 captures/
@@ -48,7 +51,7 @@ Pods/
 *.dSYM.zip
 *.dSYM/
 
-# ---------- OS / misc ----------
+# ---------- OS / Misc ----------
 .DS_Store
 Thumbs.db
 desktop.ini
@@ -56,3 +59,4 @@ desktop.ini
 *.tmp
 *.swp
 node_modules/
+branding/

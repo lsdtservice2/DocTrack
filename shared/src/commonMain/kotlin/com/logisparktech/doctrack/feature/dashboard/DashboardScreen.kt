@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Autorenew
@@ -36,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +50,8 @@ import com.logisparktech.doctrack.core.localization.strings
 import com.logisparktech.doctrack.domain.model.DocumentStatus
 import com.logisparktech.doctrack.domain.model.DocumentWithExpiry
 import com.logisparktech.doctrack.feature.reminders.NotificationPermissionBanner
+import com.logisparktech.doctrack.ui.adaptive.AdaptiveContainer
+import com.logisparktech.doctrack.ui.adaptive.ContentWidth
 import com.logisparktech.doctrack.ui.components.DocumentCard
 import com.logisparktech.doctrack.ui.components.EmptyState
 import com.logisparktech.doctrack.ui.components.InlineEmpty
@@ -69,48 +75,59 @@ fun DashboardScreen(
         return
     }
 
-    LazyColumn(
-        contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp,
-            top = contentPadding.calculateTopPadding() + 8.dp,
-            bottom = contentPadding.calculateBottomPadding() + 88.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        item { HeroHeader(total = state.total, onClick = { onOpenDocuments("") }) }
-        item { NotificationPermissionBanner() }
-        item { StatsGrid(state, onOpenDocuments) }
+    AdaptiveContainer(ContentWidth.Wide, insets = contentPadding) { gutter ->
+        // Document cards go two-up once there is room for two comfortably wide cards.
+        val columns = if (gutter.contentWidth >= TWO_COLUMN_MIN) 2 else 1
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            contentPadding = gutter.padding(
+                top = contentPadding.calculateTopPadding() + 8.dp,
+                bottom = contentPadding.calculateBottomPadding() + 88.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            fullWidth { HeroHeader(total = state.total, onClick = { onOpenDocuments("") }) }
+            fullWidth { NotificationPermissionBanner() }
+            fullWidth { StatsGrid(state, singleRow = gutter.contentWidth >= STATS_ONE_ROW_MIN, onOpenDocuments) }
 
-        if (state.total == 0) {
-            item {
-                EmptyState(
-                    icon = Icons.Outlined.FolderOpen,
-                    title = s.welcomeTitle,
-                    message = s.welcomeMessage,
-                    action = {
-                        Button(onClick = onAddDocument) {
-                            Icon(Icons.Outlined.Add, null)
-                            Spacer(Modifier.size(8.dp))
-                            Text(s.addDocument)
-                        }
-                    },
-                )
+            if (state.total == 0) {
+                fullWidth {
+                    EmptyState(
+                        icon = Icons.Outlined.FolderOpen,
+                        title = s.welcomeTitle,
+                        message = s.welcomeMessage,
+                        action = {
+                            Button(onClick = onAddDocument) {
+                                Icon(Icons.Outlined.Add, null)
+                                Spacer(Modifier.size(8.dp))
+                                Text(s.addDocument)
+                            }
+                        },
+                    )
+                }
+                return@LazyVerticalGrid
             }
-            return@LazyColumn
-        }
 
-        section(s.todaysExpirations, state.todayList, s.nothingExpiringToday, onOpenDocument)
-        section(
-            s.expiringSoon, state.expiringSoonList.take(5), s.nothingExpiringSoon, onOpenDocument,
-            onSeeAll = if (state.expiringSoonList.size > 5) ({ onOpenDocuments(DocumentStatus.EXPIRING_SOON.name) }) else null,
-        )
-        section(s.upcomingDocuments, state.upcomingList, s.noUpcomingDocuments, onOpenDocument)
-        section(s.recentlyAdded, state.recentList, null, onOpenDocument, onSeeAll = { onOpenDocuments("") })
+            section(s.todaysExpirations, state.todayList, s.nothingExpiringToday, onOpenDocument)
+            section(
+                s.expiringSoon, state.expiringSoonList.take(5), s.nothingExpiringSoon, onOpenDocument,
+                onSeeAll = if (state.expiringSoonList.size > 5) ({ onOpenDocuments(DocumentStatus.EXPIRING_SOON.name) }) else null,
+            )
+            section(s.upcomingDocuments, state.upcomingList, s.noUpcomingDocuments, onOpenDocument)
+            section(s.recentlyAdded, state.recentList, null, onOpenDocument, onSeeAll = { onOpenDocuments("") })
+        }
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.section(
+private val TWO_COLUMN_MIN: Dp = 720.dp
+private val STATS_ONE_ROW_MIN: Dp = 560.dp
+
+private fun LazyGridScope.fullWidth(key: Any? = null, content: @Composable () -> Unit) =
+    item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
+
+private fun LazyGridScope.section(
     title: String,
     items: List<DocumentWithExpiry>,
     emptyText: String?,
@@ -118,11 +135,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
     onSeeAll: (() -> Unit)? = null,
 ) {
     if (items.isEmpty() && emptyText == null) return
-    item(key = "header_$title") {
+    fullWidth(key = "header_$title") {
         SectionHeader(title, actionLabel = if (onSeeAll != null) strings.seeAll else null, onAction = onSeeAll)
     }
     if (items.isEmpty()) {
-        item(key = "empty_$title") { InlineEmpty(emptyText!!) }
+        fullWidth(key = "empty_$title") { InlineEmpty(emptyText!!) }
     } else {
         items(items, key = { "${title}_${it.document.id}" }) { DocumentCard(it, onClick = { onOpen(it.document.id) }) }
     }
@@ -161,24 +178,20 @@ private fun HeroHeader(total: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun StatsGrid(state: DashboardState, onOpenDocuments: (String) -> Unit) {
+private fun StatsGrid(state: DashboardState, singleRow: Boolean, onOpenDocuments: (String) -> Unit) {
     val s = strings
     val colors = LocalStatusColors.current
+    val cards: List<@Composable (Modifier) -> Unit> = listOf(
+        { m -> StatCard(s.activeDocuments, state.active, Icons.Outlined.CheckCircle, colors.active, m) { onOpenDocuments(DocumentStatus.ACTIVE.name) } },
+        { m -> StatCard(s.expiringSoon, state.expiringSoon, Icons.Outlined.Schedule, colors.expiringSoon, m) { onOpenDocuments(DocumentStatus.EXPIRING_SOON.name) } },
+        { m -> StatCard(s.expiredDocuments, state.expired, Icons.Outlined.ErrorOutline, colors.expired, m) { onOpenDocuments(DocumentStatus.EXPIRED.name) } },
+        { m -> StatCard(s.upcomingRenewals, state.upcomingRenewals, Icons.Outlined.Autorenew, colors.renewal, m) { onOpenDocuments(UPCOMING_RENEWAL_FILTER) } },
+    )
+    // Four across on tablets, 2 x 2 on phones.
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard(s.activeDocuments, state.active, Icons.Outlined.CheckCircle, colors.active, Modifier.weight(1f)) {
-                onOpenDocuments(DocumentStatus.ACTIVE.name)
-            }
-            StatCard(s.expiringSoon, state.expiringSoon, Icons.Outlined.Schedule, colors.expiringSoon, Modifier.weight(1f)) {
-                onOpenDocuments(DocumentStatus.EXPIRING_SOON.name)
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard(s.expiredDocuments, state.expired, Icons.Outlined.ErrorOutline, colors.expired, Modifier.weight(1f)) {
-                onOpenDocuments(DocumentStatus.EXPIRED.name)
-            }
-            StatCard(s.upcomingRenewals, state.upcomingRenewals, Icons.Outlined.Autorenew, colors.renewal, Modifier.weight(1f)) {
-                onOpenDocuments(UPCOMING_RENEWAL_FILTER)
+        cards.chunked(if (singleRow) 4 else 2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { card -> card(Modifier.weight(1f)) }
             }
         }
     }

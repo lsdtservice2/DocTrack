@@ -5,6 +5,12 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+// Push notifications (Firebase Cloud Messaging): download google-services.json from the Firebase
+// console and put it next to this file. Without it the app builds and runs normally, without pushes.
+if (file("google-services.json").exists()) {
+    apply(plugin = libs.plugins.googleServices.get().pluginId)
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_11

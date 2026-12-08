@@ -39,6 +39,7 @@ const val EXTRA_DOCUMENT_ID = "doctrack_document_id"
 
 /** Call from the activity's onCreate/onNewIntent to route notification taps. */
 fun handleNotificationIntent(intent: Intent?) {
+    if (handlePushIntent(intent)) return
     val id = intent?.getLongExtra(EXTRA_DOCUMENT_ID, -1L) ?: -1L
     if (id > 0) {
         NotificationNavigator.openDocument(id)

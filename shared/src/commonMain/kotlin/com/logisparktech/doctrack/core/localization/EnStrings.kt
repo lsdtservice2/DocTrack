@@ -105,6 +105,9 @@ object EnStrings : Strings {
     override val errorNameRequired = "Please enter a document name."
     override val errorCategoryRequired = "Please choose a category."
     override val errorExpiryBeforeIssue = "Expiry date must be after the issue date."
+    override val errorExpiryRequired = "Please select an expiry date for this category."
+    override val expiryDateRequired = "Expiry Date Required"
+    override val expiryDateRequiredHint = "Turn off if documents in this category do not expire."
     override fun errorReminderDaysRange(max: Int) = "Enter a number between 0 and ${num(max)}."
     override val errorSaveFailed = "Could not save the document."
     override val errorFileRead = "Could not read the selected file."
@@ -186,6 +189,8 @@ object EnStrings : Strings {
     }
     override val notificationChannelName = "Expiry reminders"
     override val notificationChannelDescription = "Reminders before your documents expire"
+    override val pushChannelName = "Document alerts"
+    override val pushChannelDescription = "Alerts about your documents from your DocTrack account"
 
     override val settings = "Settings"
     override val general = "General"
@@ -207,6 +212,16 @@ object EnStrings : Strings {
     override fun expiryWarningDescription(days: Int) = "Mark documents as expiring soon ${num(days)} days before expiry"
     override val defaultReminders = "Default reminders"
     override val reminderTime = "Reminder time"
+    override val accountRemindersNote =
+        "While you are signed in, DocTrack sends these reminders to all your devices for every document with an expiry date."
+    override fun documentRemindersFromAccount(days: String) =
+        "Reminders: $days. They are the same for all documents; change them in Settings."
+    override val remindersPausedForRenewal = "No reminders while renewal is in progress."
+    override val sendTestNotification = "Send a test notification"
+    override val testNotificationSent = "Test notification sent."
+    override val testNotificationNoDevices =
+        "This device is not registered for notifications yet. Allow notifications, then try again in a minute."
+    override val testNotificationFailed = "Could not send the test notification."
     override fun formatHour(hour: Int): String {
         val h = if (hour % 12 == 0) 12 else hour % 12
         return "${num(h)}:00 ${if (hour < 12) "AM" else "PM"}"
@@ -218,7 +233,7 @@ object EnStrings : Strings {
     override val backupAndRestore = "Backup & restore"
     override val about = "About"
     override val version = "Version"
-    override val aboutDescription = "All your documents, attachments and reminders are stored only on this device. Nothing is sent to any server."
+    override val aboutDescription = "Your documents and attachments are stored on this device, so the app works offline, and are synced to your DocTrack account. Reminders and settings stay on this device."
 
     override val categories = "Categories"
     override val addCategory = "Add category"
@@ -288,4 +303,47 @@ object EnStrings : Strings {
     override val deleteAttachmentMessage = "The file will be permanently removed from this device."
     override val imageLoadFailed = "Could not load image."
     override val pdfDocument = "PDF document"
+
+    override val signIn = "Sign in"
+    override val createAccount = "Create account"
+    override val signInTitle = "Welcome back"
+    override val signInSubtitle = "Sign in to keep your documents synced and backed up to your account."
+    override val registerTitle = "Create your account"
+    override val registerSubtitle = "Your documents stay available offline and sync whenever you're connected."
+    override val email = "Email"
+    override val password = "Password"
+    override val firstName = "First name"
+    override val lastName = "Last name"
+    override val phone = "Phone"
+    override val showPassword = "Show password"
+    override val hidePassword = "Hide password"
+    override val noAccountPrompt = "Don't have an account?"
+    override val haveAccountPrompt = "Already have an account?"
+    override val sessionExpiredMessage = "Your session has expired. Sign in again to continue — nothing on this device has been lost."
+    override val errorEmailInvalid = "Please enter a valid email address."
+    override val errorPasswordRequired = "Please enter your password."
+    override val errorPasswordLength = "Password must be 8–72 characters."
+    override val errorNameLength = "Must be 2–50 characters."
+    override val errorInvalidCredentials = "Incorrect email or password."
+    override val errorEmailTaken = "An account with this email already exists."
+    override val errorServerUnreachable = "Can't reach the server. Check your internet connection and try again."
+    override val errorServerRejected = "The server couldn't complete the request. Please try again."
+    override val errorLocalNetworkDenied =
+        "DocTrack needs the Nearby devices permission to reach the server on your network. Allow it in Settings → Apps → DocTrack → Permissions."
+
+    override val account = "Account"
+    override val sync = "Sync"
+    override val syncNow = "Sync now"
+    override val syncing = "Syncing…"
+    override fun lastSynced(time: String) = "Last synced $time"
+    override val notSyncedYet = "Not synced yet"
+    override fun syncPending(count: Int) = "${num(count)} change(s) waiting to sync"
+    override val syncOffline = "Offline — changes will sync when the server is reachable."
+    override val syncServerError = "Sync failed. It will retry automatically."
+    override val syncSomeFailed = "Some items couldn't be synced (e.g. a file type the server doesn't accept)."
+    override val signOut = "Sign out"
+    override val signOutTitle = "Sign out?"
+    override val signOutMessage = "Your documents will be removed from this device. Everything synced stays in your account."
+    override fun signOutUnsyncedMessage(count: Int) =
+        "${num(count)} change(s) on this device haven't reached the server yet and will be lost if you sign out now."
 }

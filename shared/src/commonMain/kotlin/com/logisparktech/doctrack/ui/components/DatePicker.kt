@@ -18,11 +18,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,8 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.logisparktech.doctrack.core.calendar.CalendarMonth
+import com.logisparktech.doctrack.core.calendar.DateFormatter
 import com.logisparktech.doctrack.core.calendar.NepaliDateConverter
 import com.logisparktech.doctrack.core.localization.LocalAppSettings
+import com.logisparktech.doctrack.core.localization.LocalCalendarTypeChanger
 import com.logisparktech.doctrack.core.localization.dateFormatter
 import com.logisparktech.doctrack.core.localization.strings
 import com.logisparktech.doctrack.domain.model.CalendarType
@@ -56,7 +62,10 @@ fun AppDatePickerDialog(
     onConfirm: (LocalDate) -> Unit,
 ) {
     val s = strings
-    val calendarType = LocalAppSettings.current.calendarType
+    val savedType = LocalAppSettings.current.calendarType
+    val changeCalendar = LocalCalendarTypeChanger.current
+    var calendarType by remember { mutableStateOf(savedType) }
+    val formatter = remember(calendarType, s) { DateFormatter(s, calendarType) }
     var selected by remember { mutableStateOf(initial ?: today) }
     var month by remember { mutableStateOf(CalendarMonth.of(calendarType, initial ?: today)) }
     var pickingYear by remember { mutableStateOf(false) }
@@ -65,8 +74,16 @@ fun AppDatePickerDialog(
         Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
             Column(Modifier.padding(16.dp)) {
                 Text(s.selectDate, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                CalendarTypeSwitch(calendarType) { type ->
+                    // Same selected date, re-expressed in the other system; storage stays Gregorian.
+                    calendarType = type
+                    month = CalendarMonth.of(type, selected)
+                    pickingYear = false
+                    changeCalendar(type)
+                }
                 Spacer(Modifier.height(4.dp))
-                Text(dateFormatter.format(selected, withSuffix = true), style = MaterialTheme.typography.headlineSmall)
+                Text(formatter.format(selected, withSuffix = true), style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { pickingYear = !pickingYear }) {
                     Text(monthTitle(month))
@@ -99,6 +116,22 @@ fun AppDatePickerDialog(
                     TextButton(onClick = { onConfirm(selected) }) { Text(s.ok) }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalendarTypeSwitch(selected: CalendarType, onSelect: (CalendarType) -> Unit) {
+    val s = strings
+    val options = listOf(CalendarType.AD to s.adSuffix, CalendarType.BS to s.bsSuffix)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, (type, label) ->
+            SegmentedButton(
+                selected = type == selected,
+                onClick = { onSelect(type) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+            ) { Text(label, maxLines = 1) }
         }
     }
 }

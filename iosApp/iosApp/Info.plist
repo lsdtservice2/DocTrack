@@ -6,8 +6,21 @@
 	<true/>
 	<key>CFBundleDisplayName</key>
 	<string>DocTrack</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>DocTrack connects to your DocTrack server on the local network to sync your documents.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>DocTrack uses Face ID to lock your documents so only you can open the app.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<false/>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>

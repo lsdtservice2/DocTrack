@@ -46,6 +46,8 @@ import com.logisparktech.doctrack.core.notification.PlannedReminder
 import com.logisparktech.doctrack.core.notification.ReminderSyncService
 import com.logisparktech.doctrack.core.platform.PlatformActions
 import com.logisparktech.doctrack.core.platform.rememberNotificationPermissionRequester
+import com.logisparktech.doctrack.ui.adaptive.AdaptiveContainer
+import com.logisparktech.doctrack.ui.adaptive.ContentWidth
 import com.logisparktech.doctrack.ui.components.EmptyState
 import com.logisparktech.doctrack.ui.components.SectionHeader
 import kotlinx.coroutines.flow.SharingStarted
@@ -70,51 +72,52 @@ fun RemindersScreen(
     val s = strings
     val f = dateFormatter
 
-    LazyColumn(
-        contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp,
-            top = contentPadding.calculateTopPadding() + 8.dp,
-            bottom = contentPadding.calculateBottomPadding() + 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        item {
-            Text(s.notifications, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
-        }
-        item { NotificationPermissionBanner() }
-        item {
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(Icons.Outlined.Info, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(6.dp))
-                Text(s.notificationsDeliveryNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    AdaptiveContainer(ContentWidth.List, insets = contentPadding) { gutter ->
+        LazyColumn(
+            contentPadding = gutter.padding(
+                top = contentPadding.calculateTopPadding() + 8.dp,
+                bottom = contentPadding.calculateBottomPadding() + 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item {
+                Text(s.notifications, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
             }
-        }
-        item { SectionHeader(s.upcomingReminders) }
-        val list = upcoming
-        when {
-            list == null -> Unit
-            list.isEmpty() -> item { EmptyState(Icons.Outlined.NotificationsNone, s.noUpcomingReminders) }
-            else -> items(list, key = { it.id }) { reminder ->
-                Card(
-                    onClick = { onOpenDocument(reminder.documentId) },
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.NotificationsActive, null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(reminder.documentName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                s.reminderScheduledFor(f.format(reminder.triggerDate)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+            item { NotificationPermissionBanner() }
+            item {
+                Row(verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Outlined.Info, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(6.dp))
+                    Text(s.notificationsDeliveryNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            item { SectionHeader(s.upcomingReminders) }
+            val list = upcoming
+            when {
+                list == null -> Unit
+                list.isEmpty() -> item { EmptyState(Icons.Outlined.NotificationsNone, s.noUpcomingReminders) }
+                else -> items(list, key = { it.id }) { reminder ->
+                    Card(
+                        onClick = { onOpenDocument(reminder.documentId) },
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.NotificationsActive, null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(reminder.documentName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    s.reminderScheduledFor(f.format(reminder.triggerDate)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Text(s.daysBefore(reminder.daysBefore), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         }
-                        Text(s.daysBefore(reminder.daysBefore), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }

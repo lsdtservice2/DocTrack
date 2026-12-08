@@ -1,13 +1,20 @@
 -- Default categories store a stable key in `name` (translated at display time).
+-- Sync: remoteId = server ObjectID, dirty = changed since last push, version = bumped on every local edit
+-- (so a push that raced with an edit does not clear the dirty flag).
 CREATE TABLE DocumentCategories (
     id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     icon TEXT NOT NULL,
     color INTEGER NOT NULL,
-    isDefault INTEGER NOT NULL DEFAULT 0
+    isDefault INTEGER NOT NULL DEFAULT 0,
+    isExpiryDateRequired INTEGER NOT NULL DEFAULT 1,
+    remoteId TEXT,
+    dirty INTEGER NOT NULL DEFAULT 1,
+    version INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE UNIQUE INDEX idx_categories_name ON DocumentCategories(name);
+CREATE UNIQUE INDEX idx_categories_remote ON DocumentCategories(remoteId);
 
 INSERT INTO DocumentCategories(name, icon, color, isDefault) VALUES
     ('driving_licence', 'car', 4282339765, 1),
@@ -32,13 +39,18 @@ selectById:
 SELECT * FROM DocumentCategories WHERE id = ?;
 
 insert:
-INSERT INTO DocumentCategories(name, icon, color, isDefault) VALUES (?, ?, ?, 0);
+INSERT INTO DocumentCategories(name, icon, color, isDefault, isExpiryDateRequired) VALUES (?, ?, ?, 0, ?);
 
 insertWithId:
-INSERT OR REPLACE INTO DocumentCategories(id, name, icon, color, isDefault) VALUES (?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO DocumentCategories(id, name, icon, color, isDefault, isExpiryDateRequired, remoteId, dirty)
+VALUES (?, ?, ?, ?, ?, ?, ?, 1);
 
 update:
-UPDATE DocumentCategories SET name = ?, icon = ?, color = ? WHERE id = ? AND isDefault = 0;
+UPDATE DocumentCategories SET name = ?, icon = ?, color = ?, isExpiryDateRequired = ?, dirty = 1, version = version + 1
+WHERE id = ? AND isDefault = 0;
+
+setExpiryDateRequired:
+UPDATE DocumentCategories SET isExpiryDateRequired = ?, dirty = 1, version = version + 1 WHERE id = ?;
 
 delete:
 DELETE FROM DocumentCategories WHERE id = ? AND isDefault = 0;
@@ -51,3 +63,52 @@ DELETE FROM DocumentCategories;
 
 lastInsertId:
 SELECT last_insert_rowid();
+
+-- Sync ------------------------------------------------------------------------------------------
+
+-- Built-in categories are only pushed once something uses them, so unused ones never clutter the account.
+selectPushable:
+SELECT * FROM DocumentCategories
+WHERE dirty = 1 AND (isDefault = 0 OR remoteId IS NOT NULL OR id IN (SELECT categoryId FROM Documents));
+
+countPushable:
+SELECT COUNT(*) FROM DocumentCategories
+WHERE dirty = 1 AND (isDefault = 0 OR remoteId IS NOT NULL OR id IN (SELECT categoryId FROM Documents));
+
+selectByRemoteId:
+SELECT * FROM DocumentCategories WHERE remoteId = ?;
+
+selectByName:
+SELECT * FROM DocumentCategories WHERE name = ?;
+
+linkRemote:
+UPDATE DocumentCategories SET remoteId = ? WHERE id = ?;
+
+markClean:
+UPDATE DocumentCategories SET dirty = 0 WHERE id = ? AND version = ?;
+
+applyRemote:
+UPDATE DocumentCategories SET name = ?, icon = ?, color = ?, isExpiryDateRequired = ? WHERE id = ? AND dirty = 0;
+
+applyRemoteExpiryRequired:
+UPDATE DocumentCategories SET isExpiryDateRequired = ? WHERE id = ? AND dirty = 0;
+
+insertFromRemote:
+INSERT INTO DocumentCategories(name, icon, color, isDefault, isExpiryDateRequired, remoteId, dirty)
+VALUES (?, ?, ?, ?, ?, ?, 0);
+
+clearRemoteId:
+UPDATE DocumentCategories SET remoteId = NULL, dirty = 1, version = version + 1 WHERE id = ?;
+
+deleteUnreferenced:
+DELETE FROM DocumentCategories WHERE id = ? AND NOT EXISTS (SELECT 1 FROM Documents d WHERE d.categoryId = ?);
+
+-- Sign-out: drop everything that belonged to the account, keep the built-in set.
+deleteNonBuiltIn:
+DELETE FROM DocumentCategories WHERE isDefault = 0 OR name NOT IN ?;
+
+resetBuiltIn:
+UPDATE DocumentCategories SET remoteId = NULL, dirty = 1, version = 0, isExpiryDateRequired = 1;
+
+markAllDirty:
+UPDATE DocumentCategories SET dirty = 1, version = version + 1;

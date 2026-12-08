@@ -50,9 +50,13 @@ data class DocumentFormState(
     val errors: Set<DocumentValidationError> = emptySet(),
     val saving: Boolean = false,
     val saveFailed: Boolean = false,
+    val attemptedSave: Boolean = false,
     val savedId: Long? = null,
     val dirty: Boolean = false,
 ) {
+    /** Derived from the selected category, so it follows category changes immediately. */
+    val expiryRequired: Boolean get() = categories.firstOrNull { it.id == categoryId }?.isExpiryDateRequired ?: true
+
     val visibleAttachments: List<Attachment> get() = existingAttachments.filter { it.id !in removedAttachmentIds }
 
     fun imageFor(type: AttachmentType): Pair<PendingItem?, Attachment?> {
@@ -130,10 +134,28 @@ class DocumentFormViewModel(
 
     fun setName(v: String) = edit { it.copy(name = v, errors = it.errors - DocumentValidationError.NAME_REQUIRED) }
     fun setNumber(v: String) = edit { it.copy(documentNumber = v) }
-    fun setCategory(id: Long) = edit { it.copy(categoryId = id, errors = it.errors - DocumentValidationError.CATEGORY_REQUIRED) }
+    fun setCategory(id: Long) = edit {
+        val changed = it.copy(categoryId = id, errors = it.errors - DocumentValidationError.CATEGORY_REQUIRED)
+        // Re-evaluate the required-expiry rule for the new category: drop a stale error when it no longer
+        // applies, and surface it right away if the user already tried to save.
+        changed.copy(
+            errors = when {
+                !changed.expiryRequired -> changed.errors - DocumentValidationError.EXPIRY_REQUIRED
+                it.attemptedSave && changed.expiryDate == null -> changed.errors + DocumentValidationError.EXPIRY_REQUIRED
+                else -> changed.errors
+            },
+        )
+    }
     fun setAuthority(v: String) = edit { it.copy(issuingAuthority = v) }
     fun setIssueDate(v: LocalDate?) = edit { it.copy(issueDate = v, errors = it.errors - DocumentValidationError.EXPIRY_BEFORE_ISSUE) }
-    fun setExpiryDate(v: LocalDate?) = edit { it.copy(expiryDate = v, errors = it.errors - DocumentValidationError.EXPIRY_BEFORE_ISSUE) }
+    fun setExpiryDate(v: LocalDate?) = edit {
+        // Clearing a required date after a failed save re-raises the error straight away.
+        val errors = it.errors - DocumentValidationError.EXPIRY_BEFORE_ISSUE - DocumentValidationError.EXPIRY_REQUIRED
+        it.copy(
+            expiryDate = v,
+            errors = if (v == null && it.expiryRequired && it.attemptedSave) errors + DocumentValidationError.EXPIRY_REQUIRED else errors,
+        )
+    }
     fun setRenewalDate(v: LocalDate?) = edit { it.copy(renewalDate = v) }
     fun setDescription(v: String) = edit { it.copy(description = v) }
     fun setNotes(v: String) = edit { it.copy(notes = v) }
@@ -183,9 +205,9 @@ class DocumentFormViewModel(
             notes = s.notes,
             renewalInProgress = s.renewalInProgress,
         )
-        val errors = validateDocument(input)
+        val errors = validateDocument(input, s.expiryRequired)
         if (errors.isNotEmpty()) {
-            _state.update { it.copy(errors = errors) }
+            _state.update { it.copy(errors = errors, attemptedSave = true) }
             return
         }
         _state.update { it.copy(saving = true, saveFailed = false) }

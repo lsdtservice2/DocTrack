@@ -7,6 +7,7 @@ import com.logisparktech.doctrack.core.common.DateProvider
 import com.logisparktech.doctrack.data.mapper.toDb
 import com.logisparktech.doctrack.data.mapper.toDbString
 import com.logisparktech.doctrack.data.mapper.toDomain
+import com.logisparktech.doctrack.data.sync.SyncKind
 import com.logisparktech.doctrack.db.DocTrackDatabase
 import com.logisparktech.doctrack.domain.model.AppSettings
 import com.logisparktech.doctrack.domain.model.Attachment
@@ -43,15 +44,19 @@ class SqlCategoryRepository(private val db: DocTrackDatabase) : CategoryReposito
         q.selectAll().executeAsList().map { it.toDomain() }
     }
 
-    override suspend fun add(name: String, icon: String, color: Long): Long = withContext(io) {
+    override suspend fun add(name: String, icon: String, color: Long, isExpiryDateRequired: Boolean): Long = withContext(io) {
         q.transactionWithResult {
-            q.insert(name.trim(), icon, color)
+            q.insert(name.trim(), icon, color, isExpiryDateRequired.toDb())
             q.lastInsertId().executeAsOne()
         }
     }
 
-    override suspend fun update(id: Long, name: String, icon: String, color: Long) {
-        withContext(io) { q.update(name.trim(), icon, color, id) }
+    override suspend fun update(id: Long, name: String, icon: String, color: Long, isExpiryDateRequired: Boolean) {
+        withContext(io) { q.update(name.trim(), icon, color, isExpiryDateRequired.toDb(), id) }
+    }
+
+    override suspend fun setExpiryDateRequired(id: Long, required: Boolean) {
+        withContext(io) { q.setExpiryDateRequired(required.toDb(), id) }
     }
 
     override suspend fun documentCount(id: Long): Int = withContext(io) {
@@ -59,7 +64,14 @@ class SqlCategoryRepository(private val db: DocTrackDatabase) : CategoryReposito
     }
 
     override suspend fun delete(id: Long) {
-        withContext(io) { q.delete(id) }
+        withContext(io) {
+            q.transaction {
+                val row = q.selectById(id).executeAsOneOrNull() ?: return@transaction
+                if (row.isDefault != 0L) return@transaction
+                q.delete(id)
+                row.remoteId?.let { db.syncTombstoneQueries.insert(SyncKind.CATEGORY, it) }
+            }
+        }
     }
 }
 
@@ -135,6 +147,8 @@ class SqlDocumentRepository(
     override suspend fun delete(id: Long): List<String> = withContext(io) {
         q.transactionWithResult {
             val paths = db.documentAttachmentQueries.selectByDocument(id).executeAsList().map { it.filePath }
+            // Its server attachments are removed together with it during sync.
+            q.selectById(id).executeAsOneOrNull()?.remoteId?.let { db.syncTombstoneQueries.insert(SyncKind.DOCUMENT, it) }
             q.delete(id)
             paths
         }
@@ -205,7 +219,12 @@ class SqlAttachmentRepository(
         }
 
     override suspend fun delete(id: Long) {
-        withContext(io) { q.delete(id) }
+        withContext(io) {
+            q.transaction {
+                q.selectById(id).executeAsOneOrNull()?.remoteId?.let { db.syncTombstoneQueries.insert(SyncKind.ATTACHMENT, it) }
+                q.delete(id)
+            }
+        }
     }
 
     override suspend fun allPaths(): Set<String> = withContext(io) {

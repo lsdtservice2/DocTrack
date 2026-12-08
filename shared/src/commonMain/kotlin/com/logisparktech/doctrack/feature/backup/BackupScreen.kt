@@ -43,6 +43,7 @@ import androidx.lifecycle.viewModelScope
 import com.logisparktech.doctrack.core.localization.Strings
 import com.logisparktech.doctrack.core.localization.dateFormatter
 import com.logisparktech.doctrack.core.localization.strings
+import com.logisparktech.doctrack.ui.adaptive.centeredContent
 import com.logisparktech.doctrack.core.platform.PickResult
 import com.logisparktech.doctrack.core.platform.PickType
 import com.logisparktech.doctrack.core.platform.PlatformActions
@@ -187,7 +188,7 @@ fun BackupScreen(viewModel: BackupViewModel, onBack: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).centeredContent().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (state.working) LinearProgressIndicator(Modifier.fillMaxWidth())

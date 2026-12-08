@@ -63,8 +63,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.logisparktech.doctrack.core.notification.AccountReminderSettings
 import com.logisparktech.doctrack.core.common.DateProvider
 import com.logisparktech.doctrack.core.localization.strings
+import com.logisparktech.doctrack.ui.adaptive.centeredContent
 import com.logisparktech.doctrack.core.platform.PickResult
 import com.logisparktech.doctrack.core.platform.PickType
 import com.logisparktech.doctrack.core.platform.rememberFilePicker
@@ -148,6 +150,7 @@ fun DocumentFormScreen(
                     .padding(padding)
                     .imePadding()
                     .verticalScroll(rememberScrollState())
+                    .centeredContent()
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -191,9 +194,14 @@ fun DocumentFormScreen(
                 FormSection(s.dates) {
                     DateField(s.issueDate, state.issueDate, today, viewModel::setIssueDate, Modifier.fillMaxWidth())
                     DateField(
-                        s.expiryDate, state.expiryDate, today, viewModel::setExpiryDate, Modifier.fillMaxWidth(),
-                        isError = DocumentValidationError.EXPIRY_BEFORE_ISSUE in state.errors,
-                        supportingText = if (DocumentValidationError.EXPIRY_BEFORE_ISSUE in state.errors) s.errorExpiryBeforeIssue else null,
+                        if (state.expiryRequired) "${s.expiryDate} *" else s.expiryDate,
+                        state.expiryDate, today, viewModel::setExpiryDate, Modifier.fillMaxWidth(),
+                        isError = DocumentValidationError.EXPIRY_BEFORE_ISSUE in state.errors || DocumentValidationError.EXPIRY_REQUIRED in state.errors,
+                        supportingText = when {
+                            DocumentValidationError.EXPIRY_REQUIRED in state.errors -> s.errorExpiryRequired
+                            DocumentValidationError.EXPIRY_BEFORE_ISSUE in state.errors -> s.errorExpiryBeforeIssue
+                            else -> null
+                        },
                     )
                     DateField(s.renewalDate, state.renewalDate, today, viewModel::setRenewalDate, Modifier.fillMaxWidth())
                     SwitchRow(s.markRenewalInProgress, state.renewalInProgress, viewModel::setRenewalInProgress)
@@ -314,6 +322,23 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 private fun ReminderSection(state: DocumentFormState, viewModel: DocumentFormViewModel) {
     val s = strings
     var showCustom by remember { mutableStateOf(false) }
+    val serverManaged by koinInject<AccountReminderSettings>().serverManaged.collectAsStateWithLifecycle(false)
+    if (serverManaged) {
+        // Signed in: the server sends the account's reminders, the same for every document.
+        val days = AccountReminderSettings.serverReminderDays(state.defaultReminderDays)
+        FormSection(s.reminderSettings) {
+            Text(
+                when {
+                    state.expiryDate == null -> s.noReminderWithoutExpiry
+                    days.isEmpty() -> s.noReminders
+                    else -> s.documentRemindersFromAccount(days.joinToString(", ") { s.daysBefore(it) })
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
     FormSection(s.reminderSettings) {
         if (state.expiryDate == null) {
             Text(s.noReminderWithoutExpiry, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

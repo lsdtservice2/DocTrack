@@ -66,7 +66,18 @@ object CategoryIcons {
         "star" to Icons.Outlined.StarOutline,
     )
 
-    fun of(key: String): ImageVector = all[key] ?: Icons.Outlined.Folder
+    /** Icon names used by the server's default categories (not offered in the picker). */
+    private val aliases: Map<String, ImageVector> = mapOf(
+        "id-card" to Icons.Outlined.CreditCard,
+        "car-front" to Icons.Outlined.DirectionsCar,
+        "shield-check" to Icons.Outlined.Shield,
+        "shield" to Icons.Outlined.Shield,
+        "heart-pulse" to Icons.Outlined.HealthAndSafety,
+        "graduation-cap" to Icons.Outlined.School,
+        "briefcase" to Icons.Outlined.Work,
+    )
+
+    fun of(key: String): ImageVector = all[key] ?: aliases[key] ?: Icons.Outlined.Folder
 
     val palette: List<Long> = listOf(
         0xFF4F46E5, 0xFF2563EB, 0xFF0891B2, 0xFF059669, 0xFF65A30D, 0xFFCA8A04,

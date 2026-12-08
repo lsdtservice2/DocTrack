@@ -36,7 +36,12 @@ data class BackupManifest(
 )
 
 @Serializable
-data class CategoryRow(val id: Long, val name: String, val icon: String, val color: Long, val isDefault: Long)
+data class CategoryRow(val id: Long, val name: String, val icon: String, val color: Long, val isDefault: Long,
+    /** Absent in backups made before this setting existed; those categories keep requiring an expiry date. */
+    val isExpiryDateRequired: Long = 1,
+    /** Server id; absent in backups made before sync existed. */
+    val remoteId: String? = null,
+)
 
 @Serializable
 data class DocumentRow(
@@ -44,12 +49,14 @@ data class DocumentRow(
     val issuingAuthority: String?, val issueDate: String?, val expiryDate: String?, val renewalDate: String?,
     val description: String, val notes: String, val renewalInProgress: Long,
     val createdAt: Long, val updatedAt: Long, val isArchived: Long,
+    val remoteId: String? = null,
 )
 
 @Serializable
 data class AttachmentRow(
     val id: Long, val documentId: Long, val fileName: String, val filePath: String,
     val fileType: String, val createdAt: Long,
+    val remoteId: String? = null,
 )
 
 @Serializable
@@ -103,17 +110,17 @@ class BackupManager(
         val data = db.transactionWithResult {
             BackupData(
                 categories = db.documentCategoryQueries.selectAll().executeAsList().map {
-                    CategoryRow(it.id, it.name, it.icon, it.color, it.isDefault)
+                    CategoryRow(it.id, it.name, it.icon, it.color, it.isDefault, it.isExpiryDateRequired, it.remoteId)
                 },
                 documents = db.documentQueries.selectEverything().executeAsList().map {
                     DocumentRow(
                         it.id, it.name, it.documentNumber, it.categoryId, it.issuingAuthority, it.issueDate,
                         it.expiryDate, it.renewalDate, it.description, it.notes, it.renewalInProgress,
-                        it.createdAt, it.updatedAt, it.isArchived,
+                        it.createdAt, it.updatedAt, it.isArchived, it.remoteId,
                     )
                 },
                 attachments = db.documentAttachmentQueries.selectAll().executeAsList().map {
-                    AttachmentRow(it.id, it.documentId, it.fileName, it.filePath, it.fileType, it.createdAt)
+                    AttachmentRow(it.id, it.documentId, it.fileName, it.filePath, it.fileType, it.createdAt, it.remoteId)
                 },
                 reminders = db.documentReminderQueries.selectAll().executeAsList().map {
                     ReminderRow(it.id, it.documentId, it.reminderDaysBefore, it.notificationEnabled)
@@ -221,7 +228,7 @@ class BackupManager(
                 db.documentQueries.deleteAll() // cascades attachments, reminders, history
                 db.documentCategoryQueries.deleteAll()
                 data.categories.forEach {
-                    db.documentCategoryQueries.insertWithId(it.id, it.name, it.icon, it.color, it.isDefault)
+                    db.documentCategoryQueries.insertWithId(it.id, it.name, it.icon, it.color, it.isDefault, it.isExpiryDateRequired, it.remoteId)
                 }
                 data.documents.forEach {
                     db.documentQueries.insertWithId(
@@ -229,12 +236,13 @@ class BackupManager(
                             it.id, it.name, it.documentNumber, it.categoryId, it.issuingAuthority, it.issueDate,
                             it.expiryDate, it.renewalDate, it.description, it.notes, it.renewalInProgress,
                             it.createdAt, it.updatedAt, it.isArchived,
+                            remoteId = it.remoteId, dirty = 1L,
                         )
                     )
                 }
                 data.attachments.forEach {
                     db.documentAttachmentQueries.insertWithId(
-                        DocumentAttachments(it.id, it.documentId, it.fileName, it.filePath, it.fileType, it.createdAt)
+                        DocumentAttachments(it.id, it.documentId, it.fileName, it.filePath, it.fileType, it.createdAt, it.remoteId, 0L)
                     )
                 }
                 data.reminders.forEach {

@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.logisparktech.doctrack.core.common.DateProvider
 import com.logisparktech.doctrack.core.localization.dateFormatter
 import com.logisparktech.doctrack.core.localization.strings
+import com.logisparktech.doctrack.ui.adaptive.centeredContent
 import com.logisparktech.doctrack.domain.usecase.RenewalValidationError
 import com.logisparktech.doctrack.feature.document_details.DetailCard
 import com.logisparktech.doctrack.ui.components.BackButton
@@ -63,7 +64,7 @@ fun RenewalScreen(viewModel: RenewalViewModel, onBack: () -> Unit, onSaved: () -
             state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             doc == null -> EmptyState(Icons.Outlined.SearchOff, s.documentNotFound, modifier = Modifier.padding(padding))
             else -> Column(
-                Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).centeredContent().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(doc.name, style = MaterialTheme.typography.titleLarge)

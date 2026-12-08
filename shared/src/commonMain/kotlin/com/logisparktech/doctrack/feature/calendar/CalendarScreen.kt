@@ -7,12 +7,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -40,6 +44,8 @@ import com.logisparktech.doctrack.app.theme.LocalStatusColors
 import com.logisparktech.doctrack.app.theme.StatusColors
 import com.logisparktech.doctrack.core.localization.dateFormatter
 import com.logisparktech.doctrack.core.localization.strings
+import com.logisparktech.doctrack.ui.adaptive.AdaptiveContainer
+import com.logisparktech.doctrack.ui.adaptive.ContentWidth
 import com.logisparktech.doctrack.ui.components.CategoryBadge
 import com.logisparktech.doctrack.ui.components.EmptyState
 import com.logisparktech.doctrack.ui.components.InlineEmpty
@@ -68,70 +74,100 @@ fun CalendarScreen(
     val colors = LocalStatusColors.current
     val month = state.month ?: return
     val today = state.today ?: return
+    val selected = state.selected ?: today
+    val monthMode = state.mode == CalendarViewMode.MONTH
+    val top = contentPadding.calculateTopPadding() + 8.dp
+    val bottom = contentPadding.calculateBottomPadding() + 24.dp
 
-    LazyColumn(
-        contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp,
-            top = contentPadding.calculateTopPadding() + 8.dp,
-            bottom = contentPadding.calculateBottomPadding() + 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(s.calendar, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                IconButton(onClick = { viewModel.goToToday(today) }) { Icon(Icons.Outlined.Today, s.today) }
+    val header: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(s.calendar, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            IconButton(onClick = { viewModel.goToToday(today) }) { Icon(Icons.Outlined.Today, s.today) }
+        }
+    }
+    val modeSelector: @Composable () -> Unit = {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            CalendarViewMode.entries.forEachIndexed { index, mode ->
+                SegmentedButton(
+                    selected = state.mode == mode,
+                    onClick = { viewModel.setMode(mode) },
+                    shape = SegmentedButtonDefaults.itemShape(index, CalendarViewMode.entries.size),
+                ) { Text(if (mode == CalendarViewMode.MONTH) s.monthView else s.agendaView) }
             }
         }
-        item {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                CalendarViewMode.entries.forEachIndexed { index, mode ->
-                    SegmentedButton(
-                        selected = state.mode == mode,
-                        onClick = { viewModel.setMode(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(index, CalendarViewMode.entries.size),
-                    ) { Text(if (mode == CalendarViewMode.MONTH) s.monthView else s.agendaView) }
-                }
+    }
+    val monthCard: @Composable () -> Unit = {
+        Card(
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        ) {
+            Column(Modifier.padding(8.dp)) {
+                MonthNavigator(month, viewModel::showMonth)
+                MonthGrid(
+                    month = month,
+                    today = today,
+                    selected = state.selected,
+                    onDateClick = viewModel::select,
+                    markers = state.eventsByDate.mapValues { (_, events) -> events.map { it.urgency.color(colors) } },
+                )
+                Legend(colors)
             }
         }
+    }
+    val dayEvents: LazyListScope.() -> Unit = {
+        val events = state.eventsByDate[selected].orEmpty()
+        item {
+            SectionHeader(
+                dateFormatter.format(selected, withSuffix = true),
+                actionLabel = s.add,
+                onAction = { onAddForDate(selected) },
+            )
+        }
+        if (events.isEmpty()) {
+            item { InlineEmpty(s.noEventsOnDate) }
+        } else {
+            items(events, key = { "${it.kind}_${it.item.document.id}" }) { EventRow(it, colors, onOpenDocument) }
+        }
+    }
 
-        if (state.mode == CalendarViewMode.MONTH) {
-            item {
-                Card(
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    AdaptiveContainer(if (monthMode) ContentWidth.Wide else ContentWidth.List, insets = contentPadding) { gutter ->
+        if (monthMode && gutter.contentWidth >= TWO_PANE_MIN) {
+            // Tablets / landscape: month grid on the left, the selected day's events on the right.
+            Row(Modifier.fillMaxSize().padding(start = gutter.start, end = gutter.end), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Column(
+                    Modifier.weight(1.15f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = top, bottom = bottom),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Column(Modifier.padding(8.dp)) {
-                        MonthNavigator(month, viewModel::showMonth)
-                        MonthGrid(
-                            month = month,
-                            today = today,
-                            selected = state.selected,
-                            onDateClick = viewModel::select,
-                            markers = state.eventsByDate.mapValues { (_, events) -> events.map { it.urgency.color(colors) } },
-                        )
-                        Legend(colors)
-                    }
+                    header()
+                    modeSelector()
+                    monthCard()
                 }
-            }
-            val selected = state.selected ?: today
-            val dayEvents = state.eventsByDate[selected].orEmpty()
-            item {
-                SectionHeader(
-                    dateFormatter.format(selected, withSuffix = true),
-                    actionLabel = s.add,
-                    onAction = { onAddForDate(selected) },
+                LazyColumn(
+                    contentPadding = PaddingValues(top = top, bottom = bottom),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    content = dayEvents,
                 )
             }
-            if (dayEvents.isEmpty()) {
-                item { InlineEmpty(s.noEventsOnDate) }
-            } else {
-                items(dayEvents, key = { "${it.kind}_${it.item.document.id}" }) { EventRow(it, colors, onOpenDocument) }
-            }
-        } else {
-            if (state.upcoming.isEmpty()) {
+            return@AdaptiveContainer
+        }
+        // Phones (and the agenda on any size): one centred column.
+        val single = if (monthMode) gutter.copy(
+            start = gutter.start + ((gutter.contentWidth - ContentWidth.List) / 2).coerceAtLeast(0.dp),
+            end = gutter.end + ((gutter.contentWidth - ContentWidth.List) / 2).coerceAtLeast(0.dp),
+        ) else gutter
+        LazyColumn(
+            contentPadding = single.padding(top = top, bottom = bottom),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item { header() }
+            item { modeSelector() }
+            if (monthMode) {
+                item { monthCard() }
+                dayEvents()
+            } else if (state.upcoming.isEmpty()) {
                 item { EmptyState(Icons.Outlined.EventAvailable, s.noUpcomingEvents) }
             } else {
                 state.upcoming.groupBy { it.date }.forEach { (date, events) ->
@@ -142,6 +178,9 @@ fun CalendarScreen(
         }
     }
 }
+
+/** Below this content width the month view stays a single column. */
+private val TWO_PANE_MIN = 760.dp
 
 @Composable
 private fun Legend(colors: StatusColors) {

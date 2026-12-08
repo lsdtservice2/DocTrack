@@ -2,6 +2,7 @@ package com.logisparktech.doctrack.feature.categories
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -51,6 +53,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.logisparktech.doctrack.core.localization.strings
+import com.logisparktech.doctrack.ui.adaptive.AdaptiveContainer
+import com.logisparktech.doctrack.ui.adaptive.ContentWidth
 import com.logisparktech.doctrack.domain.model.Category
 import com.logisparktech.doctrack.domain.repository.CategoryRepository
 import com.logisparktech.doctrack.ui.components.BackButton
@@ -82,7 +86,7 @@ class CategoriesViewModel(private val repository: CategoryRepository) : ViewMode
     fun dismissMessage() { _message.value = null }
 
     /** Returns false when the name collides with an existing category. */
-    fun save(id: Long?, name: String, icon: String, color: Long, displayNames: Map<Long, String>): Boolean {
+    fun save(id: Long?, name: String, icon: String, color: Long, expiryRequired: Boolean, displayNames: Map<Long, String>): Boolean {
         val trimmed = name.trim()
         val clash = categories.value.any { it.id != id && (it.name.equals(trimmed, true) || displayNames[it.id].equals(trimmed, true)) }
         if (clash) {
@@ -90,7 +94,8 @@ class CategoriesViewModel(private val repository: CategoryRepository) : ViewMode
             return false
         }
         viewModelScope.launch {
-            if (id == null) repository.add(trimmed, icon, color) else repository.update(id, trimmed, icon, color)
+            if (id != null && categories.value.firstOrNull { it.id == id }?.isDefault == true) repository.setExpiryDateRequired(id, expiryRequired)
+            else if (id == null) repository.add(trimmed, icon, color, expiryRequired) else repository.update(id, trimmed, icon, color, expiryRequired)
         }
         return true
     }
@@ -129,18 +134,20 @@ fun CategoriesScreen(viewModel: CategoriesViewModel, onBack: () -> Unit) {
     ) { padding ->
         val custom = categories.filter { !it.isDefault }
         val defaults = categories.filter { it.isDefault }
-        LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            item { SectionHeader(s.customCategories) }
-            if (custom.isEmpty()) item { InlineEmpty(s.noCustomCategories) }
-            items(custom, key = { it.id }) { c ->
-                CategoryRow(c, onEdit = { editing = c }, onDelete = { deleting = c })
+        AdaptiveContainer(ContentWidth.List, insets = padding) { gutter ->
+            LazyColumn(
+                contentPadding = gutter.padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                item { SectionHeader(s.customCategories) }
+                if (custom.isEmpty()) item { InlineEmpty(s.noCustomCategories) }
+                items(custom, key = { it.id }) { c ->
+                    CategoryRow(c, onEdit = { editing = c }, onDelete = { deleting = c })
+                }
+                item { SectionHeader(s.defaultCategories) }
+                items(defaults, key = { it.id }) { c -> CategoryRow(c, onEdit = { editing = c }, onDelete = null) }
             }
-            item { SectionHeader(s.defaultCategories) }
-            items(defaults, key = { it.id }) { c -> CategoryRow(c, null, null) }
         }
     }
 
@@ -148,8 +155,8 @@ fun CategoriesScreen(viewModel: CategoriesViewModel, onBack: () -> Unit) {
         CategoryEditorDialog(
             initial = editing,
             onDismiss = { creating = false; editing = null },
-            onSave = { name, icon, color ->
-                if (viewModel.save(editing?.id, name, icon, color, displayNames)) {
+            onSave = { name, icon, color, expiryRequired ->
+                if (viewModel.save(editing?.id, name, icon, color, expiryRequired, displayNames)) {
                     creating = false
                     editing = null
                 }
@@ -201,13 +208,32 @@ private fun CategoryRow(category: Category, onEdit: (() -> Unit)?, onDelete: (()
     }
 }
 
+@Composable
+private fun ExpiryRequiredToggle(checked: Boolean, onChange: (Boolean) -> Unit) {
+    val s = strings
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(s.expiryDateRequired, style = MaterialTheme.typography.bodyLarge)
+            Text(s.expiryDateRequiredHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CategoryEditorDialog(initial: Category?, onDismiss: () -> Unit, onSave: (String, String, Long) -> Unit) {
+private fun CategoryEditorDialog(initial: Category?, onDismiss: () -> Unit, onSave: (String, String, Long, Boolean) -> Unit) {
     val s = strings
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var icon by remember { mutableStateOf(initial?.icon ?: "folder") }
     var color by remember { mutableStateOf(initial?.color ?: CategoryIcons.palette.first()) }
+    var expiryRequired by remember { mutableStateOf(initial?.isExpiryDateRequired ?: true) }
+    // Built-in categories keep their name, icon and colour; only the expiry rule is configurable.
+    val limited = initial?.isDefault == true
     var showError by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -215,7 +241,13 @@ private fun CategoryEditorDialog(initial: Category?, onDismiss: () -> Unit, onSa
         title = { Text(if (initial == null) s.addCategory else s.editCategory) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (limited) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CategoryBadge(initial!!, size = 48.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(categoryLabel(initial), style = MaterialTheme.typography.titleMedium)
+                    }
+                } else Row(verticalAlignment = Alignment.CenterVertically) {
                     CategoryBadge(icon, color, size = 48.dp)
                     Spacer(Modifier.width(12.dp))
                     OutlinedTextField(
@@ -227,6 +259,8 @@ private fun CategoryEditorDialog(initial: Category?, onDismiss: () -> Unit, onSa
                         singleLine = true,
                     )
                 }
+                ExpiryRequiredToggle(expiryRequired) { expiryRequired = it }
+                if (!limited) {
                 Text(s.categoryIcon, style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     CategoryIcons.all.keys.forEach { key ->
@@ -257,11 +291,12 @@ private fun CategoryEditorDialog(initial: Category?, onDismiss: () -> Unit, onSa
                         }
                     }
                 }
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                if (name.isBlank()) showError = true else onSave(name, icon, color)
+                if (name.isBlank()) showError = true else onSave(name, icon, color, expiryRequired)
             }) { Text(s.save) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },

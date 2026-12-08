@@ -212,6 +212,14 @@ fun AppNavigation() {
 private fun NavDestination?.isOn(routeClass: KClass<*>): Boolean = this?.hasRoute(routeClass) == true
 
 private fun NavHostController.navigateToTab(route: Any) {
+    // Home is the start destination: save/restore would bring back the stack saved under its id
+    // (e.g. Documents), so simply pop back to it instead.
+    if (route is HomeRoute) {
+        if (!popBackStack<HomeRoute>(inclusive = false)) {
+            navigate(HomeRoute) { launchSingleTop = true }
+        }
+        return
+    }
     navigate(route) {
         popUpTo(graph.findStartDestination().id) { saveState = route !is DocumentsRoute || route.status.isEmpty() }
         launchSingleTop = true

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Single-colour layer for Android 13+ themed icons (fold, text lines and clock hands are cut out). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M37,27H57L67,37V49.13A16,16 0,0 0,54.42 77H37A4,4 0,0 1,33 73V31A4,4 0,0 1,37 27Z M57,27V34A3,3 0,0 0,60 37H67Z M40.7,42H59.3A1.7,1.7 0,0 1,59.3 45.4H40.7A1.7,1.7 0,0 1,40.7 42Z M40.7,49.5H50.3A1.7,1.7 0,0 1,50.3 52.9H40.7A1.7,1.7 0,0 1,40.7 49.5Z M40.7,57H45.3A1.7,1.7 0,0 1,45.3 60.4H40.7A1.7,1.7 0,0 1,40.7 57Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M52,65A13,13 0,1 0,78 65A13,13 0,1 0,52 65Z M63.7,58A1.3,1.3 0,0 1,66.3 58V63.7H70A1.3,1.3 0,0 1,70 66.3H65A1.3,1.3 0,0 1,63.7 65Z" />
+</vector>

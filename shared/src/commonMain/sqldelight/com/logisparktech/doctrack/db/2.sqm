@@ -1,0 +1,34 @@
+-- Server sync with the DocTrack API.
+-- remoteId = the server's ObjectID (NULL until first pushed); dirty = local change not yet pushed.
+ALTER TABLE DocumentCategories ADD COLUMN remoteId TEXT;
+ALTER TABLE DocumentCategories ADD COLUMN dirty INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE DocumentCategories ADD COLUMN version INTEGER NOT NULL DEFAULT 0;
+CREATE UNIQUE INDEX idx_categories_remote ON DocumentCategories(remoteId);
+
+ALTER TABLE Documents ADD COLUMN remoteId TEXT;
+ALTER TABLE Documents ADD COLUMN dirty INTEGER NOT NULL DEFAULT 1;
+CREATE UNIQUE INDEX idx_documents_remote ON Documents(remoteId);
+
+ALTER TABLE DocumentAttachments ADD COLUMN remoteId TEXT;
+ALTER TABLE DocumentAttachments ADD COLUMN uploadFailed INTEGER NOT NULL DEFAULT 0;
+CREATE UNIQUE INDEX idx_attachments_remote ON DocumentAttachments(remoteId);
+
+CREATE TABLE SyncTombstones (
+    kind TEXT NOT NULL,
+    remoteId TEXT NOT NULL,
+    PRIMARY KEY (kind, remoteId)
+);
+
+CREATE TABLE AuthSession (
+    id INTEGER NOT NULL PRIMARY KEY,
+    serverUrl TEXT,
+    userId TEXT,
+    email TEXT,
+    firstName TEXT,
+    lastName TEXT,
+    token TEXT,
+    tokenExpiresAt INTEGER,
+    lastSyncAt INTEGER
+);
+
+INSERT INTO AuthSession(id) VALUES (1);
